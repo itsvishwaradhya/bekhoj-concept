@@ -7,4 +7,15 @@ Not the live store; shop links point to bekhoj.com.
 - `bekhoj_landing_concept.html`: a redirect stub to `./` only (noindex, canonical `./`); do not edit it as a second copy
 - `assets/img/`: saree photos (`saree-<key>.jpg`, 640x640) and `logo.svg`
 - `assets/odop-logo.png`, `assets/shoppre-logo.png`: collaboration logos
+- `src/styles.css`: Tailwind source (`@theme` tokens plus custom CSS); edit this, not the output
+- `assets/css/styles.css`: compiled, minified stylesheet that `index.html` links (committed build output)
 - `tests/smoke.mjs`: Playwright smoke test (`npm test`); uses a globally installed Playwright, not a dependency of this repo
+
+## Build
+
+```
+npm ci
+npm run build:css
+```
+
+`npm run build:css` compiles `src/styles.css` (scanning `index.html` and `assets/js`) with the pinned Tailwind CLI (4.3.5) into `assets/css/styles.css`. The output is committed because the site is served as static files from GitHub Pages with no build step and nothing is fetched at runtime. Rerunning the build on an unchanged source leaves `git diff --exit-code assets/css` clean. Any change to Tailwind classes in `index.html` needs a rebuild and a commit of the new stylesheet.

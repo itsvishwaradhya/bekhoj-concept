@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p.endsWith('/')) p += 'index.html';
   const f = path.join(ROOT, p);
-  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('nf'); }
+  if (!(f === ROOT || f.startsWith(ROOT + path.sep)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('nf'); }
   res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 });
@@ -58,10 +58,25 @@ check('T1 saree, logo and partner image files exist',
   ['pink', 'blue', 'yellow', 'purple', 'magenta', 'mustard'].every(k => fs.existsSync(path.join(ROOT, `assets/img/saree-${k}.jpg`)))
   && ['assets/img/logo.svg', 'assets/odop-logo.png', 'assets/shoppre-logo.png'].every(f => fs.existsSync(path.join(ROOT, f))));
 
+// ---- T2: precompiled Tailwind ----
+const pkgDev = pkg.devDependencies || {};
+check('T2 no @tailwindcss/browser script and no text/tailwindcss style', !/@tailwindcss\/browser/.test(html) && !/type="text\/tailwindcss"/.test(html));
+check('T2 head links assets/css/styles.css', /<link rel="stylesheet" href="assets\/css\/styles\.css">/.test(html));
+check('T2 tailwindcss and @tailwindcss/cli pinned exactly 4.3.5, lockfile committed',
+  pkgDev.tailwindcss === '4.3.5' && pkgDev['@tailwindcss/cli'] === '4.3.5' && fs.existsSync(path.join(ROOT, 'package-lock.json')));
+check('T2 build:css script defined', /tailwindcss .*src\/styles\.css .*assets\/css\/styles\.css .*--minify/.test(pkg.scripts['build:css'] || ''));
+const cssSize = fs.statSync(path.join(ROOT, 'assets/css/styles.css')).size;
+check('T2 assets/css/styles.css < 60 KB', cssSize < 60 * 1024, String(cssSize));
+check('T2 loom CSS stays inline', /<style>[\s\S]*\.loom[\s\S]*<\/style>/.test(html));
+check('T2 no undefined arrow-nudge / hang-col classes', !/arrow-nudge|hang-col/.test(html));
+// Layout baseline recorded from the pre-change page (d2f8c2c, Tailwind browser build), 1440x900, reduced motion.
+const LAYOUT_BASELINE = { '#sarees': 1196, '#weaves': 2771, '#story': 4492, '#help': 5322, '#faq': 6272, '#cta': 7318, footer: 7874 };
+const LAYOUT_TOLERANCE = 0.02;
+
 // ---- per-profile browser checks ----
 for (const prof of PROFILES) {
   const ctx = await browser.newContext(prof.opts);
-  // Until T2/T3 remove the CDN, the page references cdn.jsdelivr.net (Tailwind, Motion, Lenis).
+  // Until T3 removes the CDN, the page references cdn.jsdelivr.net (Motion, Lenis).
   // That host is blocked in the sandbox, so we abort those requests and ignore the console
   // errors they cause (ERR_FAILED / blocked-by-client on that URL). Errors from our own code still fail.
   await ctx.route(CDN, r => r.abort());
@@ -78,17 +93,46 @@ for (const prof of PROFILES) {
   await page.waitForTimeout(500);
   const imgs = await page.$$eval('img', els => els.map(i => ({ src: i.getAttribute('src'), w: i.getAttribute('width'), h: i.getAttribute('height'),
     alt: i.getAttribute('alt'), loading: i.getAttribute('loading'), dec: i.getAttribute('decoding'), fp: i.getAttribute('fetchpriority'),
-    hero: !!i.closest('.hero-photo') })));
+    hero: !!i.closest('.hero-photo'), above: !!i.closest('header, main > section:first-of-type') })));
   check(`T1 [${prof.label}] every img has src, width, height, alt`, imgs.length > 0 && imgs.every(i => i.src && i.w && i.h && i.alt !== null), JSON.stringify(imgs.filter(i => !(i.src && i.w && i.h && i.alt !== null))));
   const hero = imgs.filter(i => i.hero);
   check(`T1 [${prof.label}] hero img: fetchpriority=high, no loading attr, preload matches`,
     hero.length === 1 && hero[0].fp === 'high' && hero[0].loading === null
     && await page.$$eval('link[rel=preload][as=image]', ls => ls.map(l => l.getAttribute('href'))).then(h => h.includes(hero[0].src)));
-  const below = imgs.filter(i => !i.hero && i.fp !== 'high' && i.loading === 'lazy');
-  const eager = imgs.filter(i => !i.hero && i.loading !== 'lazy').map(i => i.src);
-  check(`T1 [${prof.label}] below-hero images lazy + async (only header logo and hero badge eager)`,
-    below.every(i => i.dec === 'async') && eager.sort().join() === ['assets/img/logo.svg', 'assets/odop-logo.png'].join(), eager.join());
+  const lazyOk = i => i.loading === 'lazy' && i.dec === 'async';
+  const notLazy = imgs.filter(i => !i.hero && !i.above && !lazyOk(i)).map(i => i.src);
+  const aboveEager = imgs.filter(i => !i.hero && i.above && i.loading === 'lazy').map(i => i.src);
+  check(`T1 [${prof.label}] images outside header/hero section are lazy + async; those inside are not lazy`,
+    notLazy.length === 0 && aboveEager.length === 0, `not lazy: ${notLazy.join()} | lazy above fold: ${aboveEager.join()}`);
+  // scroll through the whole page so every lazy image loads, then verify they decoded
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < total + 600; y += 600) { await page.evaluate(v => window.scrollTo(0, v), y); await page.waitForTimeout(80); }
+  await page.waitForTimeout(500);
+  const broken = await page.$$eval('img', els => els.filter(i => i.getClientRects().length > 0 && !(i.complete && i.naturalWidth > 0)).map(i => i.getAttribute('src')));
+  // (images in display:none containers, e.g. the CTA photo on mobile, are never fetched by lazy loading, so they are excluded)
+  check(`T1 [${prof.label}] every img complete with naturalWidth > 0 after scrolling`, broken.length === 0, broken.join());
   check(`T1 [${prof.label}] no console or page errors from our code`, errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---- T2: styles work with the CDN blocked; layout matches the pre-change baseline ----
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await ctx.route(CDN, r => r.abort());
+  const page = await ctx.newPage();
+  await page.goto(BASE + '/', { waitUntil: 'load' });
+  await page.waitForTimeout(800);
+  const m = await page.evaluate(sels => ({
+    font: getComputedStyle(document.body).fontFamily, bg: getComputedStyle(document.body).backgroundColor,
+    maxw: getComputedStyle(document.querySelector('.max-w-6xl')).maxWidth, h1: getComputedStyle(document.querySelector('h1')).fontFamily,
+    tops: Object.fromEntries(sels.map(s => [s, Math.round(document.querySelector(s).getBoundingClientRect().top + scrollY)])),
+  }), Object.keys(LAYOUT_BASELINE));
+  check('T2 [jsDelivr blocked] body font-family starts "DM Sans"', m.font.startsWith('"DM Sans"'), m.font);
+  check('T2 [jsDelivr blocked] body background rgb(250, 247, 241)', m.bg === 'rgb(250, 247, 241)', m.bg);
+  check('T2 [jsDelivr blocked] first .max-w-6xl max-width is 1152px', m.maxw === '1152px', m.maxw);
+  check('T2 [jsDelivr blocked] hero H1 font-family starts Fraunces', m.h1.startsWith('Fraunces'), m.h1);
+  const off = Object.entries(LAYOUT_BASELINE).filter(([k, v]) => Math.abs(m.tops[k] - v) / v > LAYOUT_TOLERANCE).map(([k, v]) => `${k}: ${m.tops[k]} vs ${v}`);
+  check(`T2 layout offsetTop within ${LAYOUT_TOLERANCE * 100}% of pre-change baseline`, off.length === 0, off.join('; ') + ' ' + JSON.stringify(m.tops));
   await ctx.close();
 }
 

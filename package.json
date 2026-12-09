@@ -2,6 +2,11 @@
   "name": "bekhoj-concept",
   "private": true,
   "scripts": {
+    "build:css": "tailwindcss -i src/styles.css -o assets/css/styles.css --minify",
     "test": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
   }
 }
