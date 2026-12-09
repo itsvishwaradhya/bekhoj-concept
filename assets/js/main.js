@@ -200,11 +200,11 @@
   // Hero loupe: a round lens magnifies the weave under the pointer
   var hp = document.querySelector('.hero-photo'), lens = hp && hp.querySelector('.lens'), himg = hp && hp.querySelector('img');
   if (hp && lens && himg && window.matchMedia('(hover: hover)').matches) {
-    var ZOOM = 2.6, LR = 81, lensReady = false;   // LR = lens radius inside its 3px border
+    var ZOOM = 1.8, LR = 81, lensReady = false;   // LR = lens radius inside its 3px border
     var moveLens = function (e) {
       var r = hp.getBoundingClientRect(), nw = himg.naturalWidth, nh = himg.naturalHeight;
       if (!nw) return;
-      if (!lensReady) { lens.style.backgroundImage = 'url(' + himg.src + ')'; lensReady = true; }
+      if (!lensReady) { lens.style.backgroundImage = 'url(' + (himg.currentSrc || himg.src) + ')'; lensReady = true; }
       var x = e.clientX - r.left, y = e.clientY - r.top;
       var s = Math.max(r.width / nw, r.height / nh), rw = nw * s, rh = nh * s;   // the photo is object-cover, centred
       var ox = (r.width - rw) / 2, oy = (r.height - rh) / 2;

@@ -28,7 +28,7 @@ npm run images      # assets/img/src/* -> assets/img/<name>-<w>.{avif,webp,jpg},
 npm test            # Playwright smoke test (needs a global Playwright; see below)
 ```
 
-Outputs are committed because the site is served as static files from GitHub Pages with no build step and nothing is fetched at runtime. Each build is repeatable: rerunning it on unchanged input leaves `git diff` clean. Any change to Tailwind classes in `index.html` or `assets/js` needs `npm run build:css` and a commit of the new stylesheet.
+Outputs are committed because the site is served as static files from GitHub Pages with no build step and nothing is fetched at runtime. Each build is repeatable: rerunning it on unchanged input leaves `git diff` clean. (The image build is byte-for-byte repeatable on the same platform and sharp build; libvips binaries differ between operating systems.) Any change to Tailwind classes in `index.html` or `assets/js` needs `npm run build:css` and a commit of the new stylesheet.
 
 - **CSS:** the pinned Tailwind CLI (4.3.5) scans `index.html` and `assets/js`.
 - **Images:** `npm run images` (sharp, pinned exactly) writes widths 480, 800, 1200 and 1600 that do not exceed the source, plus the source's own width. The current photos are 640px, so for now it emits only 480 and 640 (plus the hero crop at 376); new photography at 1600px or more gets all four. Every saree image in `index.html` is a `<picture>` with AVIF and WebP sources.

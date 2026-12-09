@@ -1385,13 +1385,13 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     if (!mobile) {
       check(`T12 [${prof.label}] desktop hero is a 4:5 box and the tag overlaps the photo's lower-left edge; the figure ends at the photo (frame encloses no empty space)`,
         Math.abs(hero.ratio - 0.8) < 0.02 && hero.tagPos === 'absolute' && hero.tagOverlap && hero.tagLeftOfPhoto && Math.abs(hero.figBottom - hero.photoBottom) <= 1, JSON.stringify(hero));
-      // loupe reads the largest candidate (the jpg src), not the AVIF the browser picked
+      // loupe uses the hero source the browser actually picked (currentSrc), so hovering needs no extra download
       await page.mouse.move(2, 2);
       const box = await page.evaluate(() => { const r = document.querySelector('.hero-photo').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await page.mouse.move(box.x, box.y); await page.mouse.move(box.x + 5, box.y + 5);
       await page.waitForTimeout(200);
       const lens = await page.evaluate(() => document.querySelector('.hero-photo .lens').style.backgroundImage);
-      check(`T12 [${prof.label}] loupe reads the largest candidate (hero crop jpg)`, /saree-purple-hero-376\.jpg/.test(lens), lens);
+      check(`T12 [${prof.label}] loupe reads the hero crop the browser picked`, /saree-purple-hero-\d+\.(avif|webp|jpg)/.test(lens), lens);
       await page.mouse.move(2, 2);
     } else {
       check(`T12 [${prof.label}] mobile hero tag sits below the photo (static)`, hero.tagPos === 'relative' && !hero.tagOverlap, JSON.stringify(hero));
@@ -1456,6 +1456,21 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     check('T12 /favicon.ico, favicon.svg, favicon-32.png and og.jpg all answer 200', st.every(s => s === 200), st.join());
     await ctx.close();
   }
+}
+
+// ---- T12: every picture's sizes matches its rendered width (390, 768 tablet, 1440) ----
+for (const vp of [{ width: 390, height: 664 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+  const ctx = await browser.newContext({ viewport: vp, reducedMotion: 'reduce' });
+  await ctx.route(CDN, r => r.abort());
+  await ctx.addInitScript(() => sessionStorage.setItem('bk:woven', '1'));
+  const page = await ctx.newPage();
+  await page.goto(BASE + '/', { waitUntil: 'load' });
+  await page.evaluate(() => document.querySelectorAll('picture img').forEach(i => { i.loading = 'eager'; }));
+  await page.waitForFunction(() => [...document.querySelectorAll('picture img')].every(i => i.complete), null, { timeout: 10000 }).catch(() => {});
+  // with a w-descriptor srcset, naturalWidth equals the width the sizes attribute resolves to
+  const bad = await page.evaluate(() => [...document.querySelectorAll('picture img')].filter(i => i.getClientRects().length && i.naturalWidth).map(i => ({ src: i.currentSrc.split('/').pop(), r: Math.round(i.getBoundingClientRect().width), s: i.naturalWidth })).filter(x => Math.abs(x.s - x.r) / x.r >= 0.1));
+  check(`T12 [${vp.width}x${vp.height}] every displayed picture's sizes is within 10% of its rendered width`, bad.length === 0, JSON.stringify(bad));
+  await ctx.close();
 }
 
 // ---- concept redirect ----
