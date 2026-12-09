@@ -273,32 +273,27 @@
     M.inView(stepsEl, function () { stepsEl.classList.remove('weave-wait'); }, { margin: '0px 0px -15% 0px' });
   }
 
-  // Hero choreography, one function: entrance stagger, tag, price count-up. It runs when the loom intro
-  // has finished (bk:loomdone) or at once if the intro was skipped, never shown or already done.
-  var heroItems = document.querySelectorAll('[data-hero]'), heroTag = document.querySelector('.tag');
+  // Hero choreography, one function: entrance stagger (CSS keyframes) and price count-up. It only runs when the
+  // loom intro was still covering the hero when this script ran; otherwise the hero is static and never hidden.
+  var heroItems = document.querySelectorAll('[data-hero]');
   var loomWaiting = !!(window.bkLoom && !window.bkLoom.done);
-  if (loomWaiting) {   // hidden behind the overlay until startHero reveals them
-    heroItems.forEach(function (h) { h.style.opacity = '0'; });
-    if (heroTag) heroTag.style.opacity = '0';
-  }
   var heroStarted = false;
   function startHero() {
     if (heroStarted) return; heroStarted = true;
-    var d = loomWaiting ? 0.1 : 0;
-    M.animate(heroItems, { opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { duration: 0.5, delay: M.stagger(0.07, { startDelay: d }), ease: ease });
-    if (heroTag) M.animate(heroTag, { opacity: [0, 1], transform: ['translateY(16px) rotate(-3deg)', 'translateY(0) rotate(-2deg)'] }, { duration: 0.6, delay: d + 0.45, ease: ease });
+    var root = document.documentElement;
+    heroItems.forEach(function (h, n) { h.style.setProperty('--hi', n); });
+    root.classList.remove('hero-wait'); root.classList.add('hero-go');
     document.querySelectorAll('[data-count]').forEach(function (el, n) {
       var to = +el.getAttribute('data-count');
       el.textContent = '\u20B90';
       M.animate(0, to, {
-        duration: 1.2, delay: d + 0.5 + n * 0.1, ease: ease,
+        duration: 1.2, delay: 0.6 + n * 0.1, ease: ease,
         onUpdate: function (v) { el.textContent = '\u20B9' + Math.round(v).toLocaleString('en-IN'); },
         onComplete: function () { el.textContent = '\u20B9' + to.toLocaleString('en-IN'); }
       });
     });
   }
-  if (loomWaiting) window.addEventListener('bk:loomdone', startHero, { once: true });
-  else startHero();
+  if (loomWaiting) { window.bkLoom.heroOwned = true; window.addEventListener('bk:loomdone', startHero, { once: true }); }
 
   // The zari rule is laid down like a thread: it draws left to right instead of fading
   document.querySelectorAll('main .zari, footer .zari').forEach(function (z) {

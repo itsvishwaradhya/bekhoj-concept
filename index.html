@@ -89,6 +89,14 @@
     background: var(--paper); border: 1px solid #857c74; border-radius: 10px; padding: 12px 18px; cursor: pointer;
     clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; white-space: nowrap; border-width: 0; }
   .loom-skip:focus-visible { clip-path: none; width: auto; height: auto; padding: 12px 18px; border-width: 1px; outline: 2px solid var(--clay); outline-offset: 2px; }
+  /* hero entrance: hidden by a class on <html> while the loom covers it, then one CSS keyframe (fill backwards, so no inline opacity can flash back) */
+  html.hero-wait [data-hero] { opacity: 0; }
+  html.hero-go [data-hero] { animation: hero-in .5s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(.1s + var(--hi, 0) * .07s); }
+  figure[data-hero] .tag { rotate: -2deg; }
+  html.hero-go figure[data-hero] .tag { animation: hero-tag .6s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: .55s; }
+  main:focus { outline: none; }
+  @keyframes hero-in { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes hero-tag { from { opacity: 0; transform: translateY(16px); rotate: -3deg; } }
   @keyframes loom-draw { to { stroke-dashoffset: 0; } }
   @keyframes loom-show { to { opacity: 1; } }
   @keyframes loom-rise { to { opacity: 1; transform: none; } }
@@ -129,17 +137,17 @@
   }
   svg += '</svg>';
   var el = document.createElement('div');
-  el.className = 'loom'; el.setAttribute('role', 'status'); el.setAttribute('aria-label', 'Loading BEKHOJ INDIA');
-  el.innerHTML = '<div class="loom-in">' + svg + '<p class="loom-name">BEKHOJ</p><p class="loom-sub">Handloom from Madhya Pradesh</p></div>';
-  document.documentElement.classList.add('is-weaving');
+  el.className = 'loom'; 
+  el.innerHTML = '<div class="loom-in" aria-hidden="true">' + svg + '<p class="loom-name">BEKHOJ</p><p class="loom-sub">Handloom from Madhya Pradesh</p></div>';
+  document.documentElement.classList.add('is-weaving', 'hero-wait');
   document.body.appendChild(el);
 
-  // fixed timing, not tied to window.load: ~1.0s to weave, then a 0.4s exit
-  var woven = 1000, gone = false, timer;
+  // fixed timing, not tied to window.load: ~1.15s to weave (the finished cloth holds briefly), then a 0.4s exit
+  var woven = 1150, gone = false, timer;
   // the page behind the overlay is inert so focus and screen readers cannot reach it; the skip button is the only stop
   var behind = [];
   function setInert(on) {
-    if (on) behind = Array.prototype.slice.call(document.querySelectorAll('main, header, footer'));
+    if (on) behind = Array.prototype.slice.call(document.querySelectorAll('main, header, footer, .marquee'));
     behind.forEach(function (n) { if (on) n.setAttribute('inert', ''); else n.removeAttribute('inert'); });
   }
   setInert(true);
@@ -150,9 +158,14 @@
   function finish() {
     if (gone) return; gone = true;
     clearTimeout(timer);
-    ['keydown', 'wheel', 'touchstart', 'pointerdown', 'click'].forEach(function (t) { window.removeEventListener(t, onInput, true); });
+    ['keydown', 'wheel', 'touchstart', 'click'].forEach(function (t) { window.removeEventListener(t, onInput, true); });
     setInert(false);
+    // keyboard skip: the focused Skip button is about to vanish, so hand focus to the page
+    var main = document.querySelector('main');
+    if (main && el.contains(document.activeElement)) main.focus({ preventScroll: true });
     L.done = true;
+    // if main.js has not claimed the hero entrance (not loaded yet, or failed), show the hero as it is
+    if (!L.heroOwned) document.documentElement.classList.remove('hero-wait');
     window.dispatchEvent(new Event('bk:loomdone'));
     el.classList.add('is-leaving');
     document.documentElement.classList.remove('is-weaving');
@@ -160,10 +173,21 @@
   }
   // any key (Tab and Shift stay free so keyboard users can reach the skip button), wheel, touch or click skips
   function onInput(e) {
-    if (e.type === 'keydown' && (e.key === 'Tab' || e.key === 'Shift')) return;
+    if (e.type === 'keydown') {
+      if (e.key === 'Tab' || e.key === 'Shift') return;
+      // Space / paging keys would scroll the page as the scroll lock lifts: skip the intro but keep the hero in view
+      if (!gone && e.target !== skip && [' ', 'Spacebar', 'PageDown', 'PageUp', 'Home', 'End'].indexOf(e.key) !== -1) e.preventDefault();
+    }
+    // a tap would otherwise fall through to the link under it once the overlay goes: eat the synthesized click
+    if (e.type === 'touchstart' && !gone) {
+      var eat = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
+      window.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(function () { window.removeEventListener('click', eat, true); }, 700);
+    }
     finish();
   }
-  ['keydown', 'wheel', 'touchstart', 'click'].forEach(function (t) { window.addEventListener(t, onInput, { capture: true, passive: true }); });
+  ['wheel', 'touchstart', 'click'].forEach(function (t) { window.addEventListener(t, onInput, { capture: true, passive: true }); });
+  window.addEventListener('keydown', onInput, { capture: true, passive: false });
   timer = setTimeout(finish, woven);
 })();
 </script>
@@ -238,7 +262,7 @@
   </div>
 </header>
 
-<main>
+<main tabindex="-1">
 
 <!-- ============ 1. Hero: what it is, where it is from, what it costs ============ -->
 <section>

@@ -466,6 +466,114 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     }
     check(`T6 [${touch ? 'mobile' : 'desktop'}] ${name} starts the exit within 100ms`, ok && dt >= 0 && dt < 100, `${Math.round(dt)}ms ${JSON.stringify(x)}`);
   }
+  // review fixes (VIS-7): real input, polled with deadlines
+  const freshIntro = async (opts, init) => {
+    const ctx = await browser.newContext(opts);
+    await ctx.route(CDN, r => r.abort());
+    if (init) await ctx.addInitScript(init);
+    const page = await ctx.newPage();
+    return { ctx, page };
+  };
+  const introUp = page => until(page, () => { const L = document.querySelector('.loom'); return L && !L.classList.contains('is-leaving'); }, 1500);
+  // a real tap on the overlay must not fall through to the link underneath
+  {
+    let r = null;
+    for (let attempt = 0; attempt < 4 && !(r && r.during); attempt++) {   // retry if the intro ended before the tap landed
+      const { ctx, page } = await freshIntro({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true }, () => {
+        window.__tap = { during: false, linkClicks: 0 };
+        window.addEventListener('touchstart', () => { if (document.querySelector('.loom:not(.is-leaving)')) window.__tap.during = true; }, true);
+        document.addEventListener('DOMContentLoaded', () => {
+          const a = document.querySelector('header a');
+          a.addEventListener('click', e => { window.__tap.linkClicks++; e.preventDefault(); });
+        });
+      });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      const box = await page.evaluate(() => { const b = document.querySelector('header a').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+      const url0 = page.url();
+      await page.touchscreen.tap(box.x, box.y);
+      await until(page, () => !document.querySelector('.loom'), 3000);
+      await page.waitForTimeout(800);   // past the 700ms click guard
+      r = await page.evaluate(() => window.__tap);
+      r.sameUrl = page.url() === url0;
+      await ctx.close();
+    }
+    check('T6 [mobile] real tap on the overlay over the header logo does not click the link (URL unchanged)', r.during && r.linkClicks === 0 && r.sameUrl, JSON.stringify(r));
+  }
+  // Space during the intro skips it but does not scroll the page
+  {
+    let r = null;
+    for (let attempt = 0; attempt < 3 && !(r && r.during); attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      await page.keyboard.press('Space');
+      const during = !!(await page.evaluate(() => document.querySelector('.loom.is-leaving, .loom')));
+      await until(page, () => !document.querySelector('.loom'), 2000);
+      await page.waitForTimeout(300);
+      r = { during, scrollY: await page.evaluate(() => scrollY) };
+      await ctx.close();
+    }
+    check('T6 [desktop] Space during the intro skips it and scrollY stays 0', r.during && r.scrollY === 0, JSON.stringify(r));
+  }
+  // mouse click on the Skip button starts the exit; keyboard skip hands focus to <main>; SR wording
+  {
+    let ok = false, x = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } }, exitProbe);
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      const sr = await page.evaluate(() => { const L = document.querySelector('.loom'); return L && { role: L.getAttribute('role'), label: L.getAttribute('aria-label'), inHidden: L.querySelector('.loom-in').getAttribute('aria-hidden'), marqueeInert: document.querySelector('.marquee').hasAttribute('inert') }; });
+      if (sr) check('T6 overlay is not a status region, art is aria-hidden, trust/marquee band is inert behind it',
+        sr.role === null && sr.label === null && sr.inHidden === 'true' && sr.marqueeInert, JSON.stringify(sr));
+      await page.evaluate(() => { const b = document.querySelector('.loom-skip'); b.focus(); });   // the visually-hidden button is only reachable by focus; click it where it sits
+      const pt = await page.evaluate(() => { const r = document.querySelector('.loom-skip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await page.mouse.click(pt.x, pt.y);
+      ok = await until(page, () => window.__x.out !== null, 1500);
+      x = await page.evaluate(() => window.__x);
+      await ctx.close();
+    }
+    check('T6 [desktop] mouse click on the Skip button starts the exit', ok && x.out - x.in >= 0 && x.out - x.in < 100, JSON.stringify(x));
+  }
+  {
+    let r = null;
+    for (let attempt = 0; attempt < 3 && !(r && r.during); attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      await page.keyboard.press('Tab');
+      const during = await page.evaluate(() => document.activeElement.className === 'loom-skip' && !!document.querySelector('.loom:not(.is-leaving)'));
+      await page.keyboard.press('Enter');
+      await until(page, () => !document.querySelector('.loom'), 2000);
+      r = { during, tag: await page.evaluate(() => document.activeElement.tagName), scrollY: await page.evaluate(() => scrollY) };
+      await ctx.close();
+    }
+    check('T6 [desktop] after keyboard skip focus moves to <main> and the page has not scrolled', r.during && r.tag === 'MAIN' && r.scrollY === 0, JSON.stringify(r));
+  }
+  // no hero flash when no intro covered it: reload, sample H1 opacity every frame
+  {
+    const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } }, () => {
+      const S = window.__s = { min: 1, n: 0, prices: [], text: null };
+      let t0 = null;
+      (function tick(t) {
+        if (t0 === null) t0 = t;
+        const h = document.querySelector('h1');
+        if (h) { S.min = Math.min(S.min, parseFloat(getComputedStyle(h).opacity)); S.n++; }
+        if (document.querySelector('[data-count]') && !S.text) S.text = [...document.querySelectorAll('[data-count]')].map(e => e.textContent);
+        if (t - t0 < 1500) requestAnimationFrame(tick);
+      })(performance.now());
+    });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until(page, () => !document.querySelector('.loom'), 3000);
+    await page.evaluate(() => { sessionStorage.getItem('bk:woven') || sessionStorage.setItem('bk:woven', '1'); });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await until(page, () => window.__s.n > 0, 2000);
+    await page.waitForTimeout(1600);   // the sampler runs for 1.5s; this is its window, not a readiness wait
+    const s = await page.evaluate(() => window.__s);
+    check('T6 [desktop] reload: H1 opacity never drops below 0.99 and prices show their final values at once',
+      s.n > 10 && s.min >= 0.99 && JSON.stringify(s.text) === JSON.stringify(['₹2,500', '₹3,799']), JSON.stringify(s));
+    await ctx.close();
+  }
   // reduced motion: no overlay, hero visible at first paint, nothing inert
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
