@@ -1,0 +1,7 @@
+{
+  "name": "bekhoj-concept",
+  "private": true,
+  "scripts": {
+    "test": "node tests/smoke.mjs"
+  }
+}
