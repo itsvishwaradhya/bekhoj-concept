@@ -152,17 +152,11 @@
     });
   }
 
-  // Chip counts, and the middle column lifted lower among whichever cards are showing
+  // Chip counts
   chips.forEach(function (chip) {
     var f = chip.getAttribute('data-filter'), out = chip.querySelector('[data-chipcount]');
     if (out) out.textContent = f === 'all' ? cards.length : document.querySelectorAll('#sarees [data-weave="' + f + '"]').length;
   });
-  var liftCards = function () {
-    var i = 0;
-    cards.forEach(function (c) { if (c.hidden) return; c.classList.toggle('lift', i % 3 === 1); i++; });
-  };
-  liftCards();
-  chips.forEach(function (chip) { chip.addEventListener('click', liftCards); });
 
   // FAQ: opening one question closes the others (works even without motion)
   var faqs = document.querySelectorAll('details');
