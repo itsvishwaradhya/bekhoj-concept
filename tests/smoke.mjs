@@ -329,6 +329,144 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
   }
 }
 
+// ---- T6: short, once-per-session, skippable loom intro ----
+{
+  const mainJs = fs.readFileSync(path.join(ROOT, 'assets/js/main.js'), 'utf8');
+  check('T6 main.js has a single startHero() driven by bk:loomdone; hero strips removed',
+    (mainJs.match(/function startHero\b/g) || []).length === 1 && (mainJs.match(/'bk:loomdone'/g) || []).length === 1 && !/STRIPS/.test(mainJs));
+  check('T6 loom stores once-per-session flag in sessionStorage inside try/catch',
+    /try \{[^}]*sessionStorage\.getItem\('bk:woven'\)[^}]*sessionStorage\.setItem\('bk:woven'[^}]*\} catch/.test(html));
+  // records, relative to navigation start: when .loom is attached/removed, when bk:loomdone fires, the first
+  // change to a [data-count] text, and whether the overlay was ever attached
+  const probe = () => {
+    const T = window.__t = { attached: null, removed: null, done: null, countChange: null, seen: false, inertSeen: false };
+    window.addEventListener('bk:loomdone', () => { T.done = performance.now(); });
+    new MutationObserver(ms => {
+      for (const m of ms) {
+        m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('loom')) { T.seen = true; T.attached = performance.now(); } });
+        m.removedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('loom')) T.removed = performance.now(); });
+        if (m.type === 'attributes' && m.attributeName === 'inert') T.inertSeen = true;
+        if (T.countChange === null && m.type !== 'attributes' && document.readyState !== 'loading') {
+          const el = (m.target.nodeType === 1 ? m.target : m.target.parentElement);
+          if (el && el.closest && el.closest('[data-count]')) T.countChange = performance.now();
+        }
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['inert'] });
+  };
+  const until = (page, fn, ms = 5000) => page.waitForFunction(fn, null, { timeout: ms, polling: 25 }).then(() => true, () => false);
+
+  // first visit, desktop
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.route(CDN, r => r.abort());
+    await ctx.addInitScript(probe);
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    const behindInert = await until(page, () => ['main', 'header', 'footer'].every(t => document.querySelector(t) && document.querySelector(t).hasAttribute('inert')), 1500);
+    const early = await page.evaluate(() => {
+      const L = document.querySelector('.loom'), b = L && L.querySelector('button.loom-skip');
+      return { loom: !!L, skip: !!b, skipText: b && b.textContent.trim(), overlayInert: !!(L && L.closest('[inert]')) };
+    });
+    check('T6 [desktop] during intro main, header and footer are inert (overlay is not)', behindInert && early.loom && !early.overlayInert, JSON.stringify(early));
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const a = document.activeElement, r = a && a.getBoundingClientRect(), cs = a && getComputedStyle(a);
+      return { cls: a && a.className, text: a && a.textContent.trim(), w: r && r.width, h: r && r.height, vis: !!a && cs.visibility !== 'hidden' && !!a.closest('.loom'), focusVisible: !!a && a.matches(':focus-visible') };
+    });
+    check('T6 [desktop] first Tab focuses a visible "Skip intro" button inside the overlay',
+      focus.cls === 'loom-skip' && focus.text === 'Skip intro' && focus.w > 40 && focus.h > 20 && focus.vis && focus.focusVisible, JSON.stringify(focus));
+    // the intro must run to completion unaided from here (Tab does not skip it)
+    const gone = await until(page, () => !document.querySelector('.loom') && window.__t.removed !== null, 3000);
+    const t = await page.evaluate(() => window.__t);
+    const h1 = await until(page, () => parseFloat(getComputedStyle(document.querySelector('h1')).opacity) === 1, 2500);
+    const h1At = await page.evaluate(() => performance.now());
+    check('T6 [desktop] .loom removed from the DOM within 2.0s of navigation start', gone && t.removed < 2000, JSON.stringify(t));
+    check('T6 [desktop] hero H1 opacity 1 by 2.4s', h1 && h1At < 2400 + 60 && parseFloat(await page.evaluate(() => getComputedStyle(document.querySelector('h1')).opacity)) === 1, `h1 at ${Math.round(h1At)}ms`);
+    const after = await page.evaluate(() => ({ inert: document.querySelectorAll('[inert]').length, weaving: document.documentElement.classList.contains('is-weaving') }));
+    check('T6 [desktop] inert and scroll lock removed after the intro', after.inert === 0 && !after.weaving, JSON.stringify(after));
+    await page.waitForTimeout(1800);   // let the count-up finish
+    const t2 = await page.evaluate(() => ({ w: window.__t, counts: [...document.querySelectorAll('[data-count]')].map(e => e.textContent) }));
+    check('T6 [desktop] count-up first changes text after bk:loomdone', t2.w.done !== null && t2.w.countChange !== null && t2.w.countChange >= t2.w.done, JSON.stringify(t2.w));
+    check('T6 [desktop] count-up ends on the real prices', JSON.stringify(t2.counts) === JSON.stringify(['₹2,500', '₹3,799']), JSON.stringify(t2.counts));
+    console.log(`INFO  T6 timings (desktop): loom attached ${Math.round(t.attached)}ms, bk:loomdone ${Math.round(t.done)}ms, loom removed ${Math.round(t.removed)}ms, H1 opaque by ${Math.round(h1At)}ms`);
+    // reload in the same context: never attached again
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(1200);
+    check('T6 [desktop] reload in same session: overlay never attached', await page.evaluate(() => window.__t.seen === false && !document.querySelector('.loom') && !window.__t.inertSeen));
+    const h1r = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('h1')).opacity));
+    check('T6 [desktop] reload: hero still enters and ends visible', h1r === 1, String(h1r));
+    // back/forward
+    await page.goto(BASE + '/assets/js/config.js');
+    await page.goBack({ waitUntil: 'load' });
+    await page.waitForTimeout(1200);
+    check('T6 [desktop] back/forward in same session: overlay never attached', await page.evaluate(() => window.__t.seen === false && !document.querySelector('.loom')));
+    check('T6 [desktop] no page errors', errs.length === 0, errs.join());
+    await ctx.close();
+  }
+  // does not wait for window.load: stall the hero photo for 4s
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.route(CDN, r => r.abort());
+    await ctx.route('**/assets/img/saree-purple.jpg', async r => { await new Promise(x => setTimeout(x, 4000)); r.continue().catch(() => {}); });
+    await ctx.addInitScript(probe);
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'commit' });
+    const gone = await until(page, () => window.__t && window.__t.removed !== null, 3500);
+    const st = await page.evaluate(() => ({ t: window.__t, loaded: document.readyState === 'complete' }));
+    check('T6 intro does not wait for window.load (removed < 2.0s while hero photo is stalled)', gone && !st.loaded && st.t.removed < 2000, JSON.stringify(st));
+    await ctx.close();
+  }
+  // any key, wheel, touchstart or click starts the exit within 100ms; focus Skip with Enter
+  const exitProbe = () => {
+    window.__x = { in: null, out: null };
+    for (const ev of ['keydown', 'wheel', 'touchstart', 'click']) window.addEventListener(ev, () => { if (window.__x.out === null) window.__x.in = performance.now(); }, true);
+    new MutationObserver(() => { const L = document.querySelector('.loom'); if (L && L.classList.contains('is-leaving') && window.__x.out === null) window.__x.out = performance.now(); })
+      .observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+  };
+  const inputs = {
+    key: async pg => { await pg.keyboard.press('a'); },
+    // Playwright's real wheel/tap take ~0.8s to return, longer than the intro itself, so dispatch these in-page
+    wheel: async pg => { await pg.evaluate(() => window.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }))); },
+    click: async pg => { await pg.mouse.click(300, 300); },
+    'skip button (Tab, Enter)': async pg => { await pg.keyboard.press('Tab'); await pg.keyboard.press('Enter'); },
+    touchstart: null,
+  };
+  for (const [name, act] of Object.entries(inputs)) {
+    const touch = name === 'touchstart';
+    let ok = false, x = null, dt = NaN;
+    for (let attempt = 0; attempt < 3 && !(ok && dt >= 0); attempt++) {   // retry if the intro ended by itself before our input landed
+      const ctx = await browser.newContext(touch ? { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+      await ctx.route(CDN, r => r.abort());
+      await ctx.addInitScript(exitProbe);
+      const page = await ctx.newPage();
+      await page.mouse.move(300, 300);
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await until(page, () => document.querySelector('.loom') && !document.querySelector('.loom').classList.contains('is-leaving'), 1500);
+      if (touch) await page.evaluate(() => document.body.dispatchEvent(new Event('touchstart', { bubbles: true }))); else await act(page);
+      ok = await until(page, () => window.__x.out !== null, 1500);
+      x = await page.evaluate(() => window.__x);
+      dt = x.out - x.in;
+      await ctx.close();
+    }
+    check(`T6 [${touch ? 'mobile' : 'desktop'}] ${name} starts the exit within 100ms`, ok && dt >= 0 && dt < 100, `${Math.round(dt)}ms ${JSON.stringify(x)}`);
+  }
+  // reduced motion: no overlay, hero visible at first paint, nothing inert
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await ctx.route(CDN, r => r.abort());
+    await ctx.addInitScript(probe);
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    const first = await page.evaluate(() => ({ h1: parseFloat(getComputedStyle(document.querySelector('h1')).opacity), loom: !!document.querySelector('.loom'), inert: document.querySelectorAll('[inert]').length }));
+    await page.waitForTimeout(1500);
+    const later = await page.evaluate(() => ({ seen: window.__t.seen, inertSeen: window.__t.inertSeen, inert: document.querySelectorAll('[inert]').length, h1: parseFloat(getComputedStyle(document.querySelector('h1')).opacity) }));
+    check('T6 [reduced motion] no overlay, hero visible at first paint, nothing inert',
+      first.h1 === 1 && !first.loom && first.inert === 0 && !later.seen && !later.inertSeen && later.inert === 0 && later.h1 === 1, JSON.stringify({ first, later }));
+    await ctx.close();
+  }
+}
+
 // ---- concept redirect ----
 {
   const ctx = await browser.newContext();

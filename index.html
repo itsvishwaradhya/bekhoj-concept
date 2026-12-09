@@ -67,13 +67,13 @@
   html.is-weaving { overflow: hidden; }
   .loom { --paper: #faf7f1; --ink: #2a221b; --clay: #a9442a;
     position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--paper); cursor: pointer;
-    clip-path: inset(0 0 0 0); transition: clip-path .8s cubic-bezier(.65, 0, .35, 1); }
+    clip-path: inset(0 0 0 0); transition: clip-path .4s cubic-bezier(.65, 0, .35, 1); }
   .loom.is-leaving { clip-path: inset(0 0 100% 0); pointer-events: none; }
-  .loom-in { display: flex; flex-direction: column; align-items: center; gap: 22px; transition: opacity .35s ease, transform .6s cubic-bezier(.22, 1, .36, 1); }
+  .loom-in { display: flex; flex-direction: column; align-items: center; gap: 22px; transition: opacity .25s ease, transform .4s cubic-bezier(.22, 1, .36, 1); }
   .loom.is-leaving .loom-in { opacity: 0; transform: translateY(-24px); }
   .loom svg { width: min(196px, 52vw); height: auto; overflow: visible; }
   .loom .warp { stroke: var(--ink); stroke-opacity: .35; stroke-width: 1; stroke-dasharray: 120; stroke-dashoffset: 120;
-    animation: loom-draw .5s cubic-bezier(.22, 1, .36, 1) forwards; animation-delay: calc(var(--i) * 25ms); }
+    animation: loom-draw .35s cubic-bezier(.22, 1, .36, 1) forwards; animation-delay: calc(var(--i) * 12ms); }
   .loom .weft { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 170; stroke-dashoffset: 170;
     animation: loom-draw var(--row) linear forwards; animation-delay: calc(var(--t0) + var(--r) * var(--row)); }
   .loom .over { opacity: 0; animation: loom-show .12s ease forwards; animation-delay: calc(var(--t0) + (var(--r) + 1) * var(--row)); }
@@ -82,9 +82,13 @@
   .loom .shuttle { fill: var(--clay); opacity: 0; transform-box: view-box;
     animation: loom-pass var(--row) linear forwards; animation-delay: calc(var(--t0) + var(--r) * var(--row)); }
   .loom-name { margin: 0; font: 400 clamp(1.5rem, 5vw, 2rem)/1 "Fraunces", Georgia, serif; letter-spacing: .32em; padding-left: .32em; color: var(--ink);
-    opacity: 0; transform: translateY(8px); animation: loom-rise .7s cubic-bezier(.22, 1, .36, 1) .9s forwards; }
+    opacity: 0; transform: translateY(8px); animation: loom-rise .5s cubic-bezier(.22, 1, .36, 1) .55s forwards; }
   .loom-sub { margin: -10px 0 0; font: 500 11px/1 "DM Sans", system-ui, sans-serif; letter-spacing: .24em; text-transform: uppercase; color: var(--clay);
-    opacity: 0; animation: loom-rise .7s cubic-bezier(.22, 1, .36, 1) 1.1s forwards; }
+    opacity: 0; animation: loom-rise .5s cubic-bezier(.22, 1, .36, 1) .7s forwards; }
+  .loom-skip { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); font: 500 14px/1 "DM Sans", system-ui, sans-serif; color: var(--ink);
+    background: var(--paper); border: 1px solid #857c74; border-radius: 10px; padding: 12px 18px; cursor: pointer;
+    clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; white-space: nowrap; border-width: 0; }
+  .loom-skip:focus-visible { clip-path: none; width: auto; height: auto; padding: 12px 18px; border-width: 1px; outline: 2px solid var(--clay); outline-offset: 2px; }
   @keyframes loom-draw { to { stroke-dashoffset: 0; } }
   @keyframes loom-show { to { opacity: 1; } }
   @keyframes loom-rise { to { opacity: 1; transform: none; } }
@@ -95,14 +99,16 @@
 <body>
 
 <!-- loom intro: warp threads drop, the shuttle carries each weft row across, over and under, then the cloth rolls up.
-     Built here, before the heavy image script parses, so it covers the load. Skipped for reduced motion; a click skips it.
+     Built here, before the heavy image script parses, so it covers the load. Skipped for reduced motion, shown once per session, any input skips it.
      The hero entrance waits for the 'bk:loomdone' event. -->
 <script>
 (function () {
   var L = window.bkLoom = { done: true };
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // once per session: a reload or back/forward in the same tab never replays the intro
+  try { if (sessionStorage.getItem('bk:woven')) return; sessionStorage.setItem('bk:woven', '1'); } catch (e) {}
   L.done = false;
-  var COLS = 14, ROWS = 8, GAP = 12, W = COLS * GAP, H = ROWS * GAP + 8, ROW = 0.13, T0 = 0.4;
+  var COLS = 14, ROWS = 6, GAP = 12, W = COLS * GAP, H = ROWS * GAP + 8, ROW = 0.11, T0 = 0.2;
   var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" style="--row:' + ROW + 's;--t0:' + T0 + 's">';
   for (var c = 0; c < COLS; c++) {
     var x = GAP / 2 + c * GAP;
@@ -128,19 +134,37 @@
   document.documentElement.classList.add('is-weaving');
   document.body.appendChild(el);
 
-  var woven = (T0 + ROWS * ROW + 0.35) * 1000, start = Date.now(), gone = false;
+  // fixed timing, not tied to window.load: ~1.0s to weave, then a 0.4s exit
+  var woven = 1000, gone = false, timer;
+  // the page behind the overlay is inert so focus and screen readers cannot reach it; the skip button is the only stop
+  var behind = [];
+  function setInert(on) {
+    if (on) behind = Array.prototype.slice.call(document.querySelectorAll('main, header, footer'));
+    behind.forEach(function (n) { if (on) n.setAttribute('inert', ''); else n.removeAttribute('inert'); });
+  }
+  setInert(true);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { if (!gone) setInert(true); }, { once: true });
+  var skip = document.createElement('button');
+  skip.type = 'button'; skip.className = 'loom-skip'; skip.textContent = 'Skip intro';
+  el.appendChild(skip);
   function finish() {
     if (gone) return; gone = true;
+    clearTimeout(timer);
+    ['keydown', 'wheel', 'touchstart', 'pointerdown', 'click'].forEach(function (t) { window.removeEventListener(t, onInput, true); });
+    setInert(false);
     L.done = true;
     window.dispatchEvent(new Event('bk:loomdone'));
     el.classList.add('is-leaving');
     document.documentElement.classList.remove('is-weaving');
-    setTimeout(function () { el.remove(); }, 900);
+    setTimeout(function () { el.remove(); }, 450);
   }
-  function ready() { setTimeout(finish, Math.max(0, woven - (Date.now() - start))); }
-  if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready, { once: true });
-  setTimeout(finish, 4000);   // never hold the page longer than this, whatever is still loading
-  el.addEventListener('click', finish);
+  // any key (Tab and Shift stay free so keyboard users can reach the skip button), wheel, touch or click skips
+  function onInput(e) {
+    if (e.type === 'keydown' && (e.key === 'Tab' || e.key === 'Shift')) return;
+    finish();
+  }
+  ['keydown', 'wheel', 'touchstart', 'click'].forEach(function (t) { window.addEventListener(t, onInput, { capture: true, passive: true }); });
+  timer = setTimeout(finish, woven);
 })();
 </script>
 

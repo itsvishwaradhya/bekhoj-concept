@@ -292,20 +292,6 @@
     document.getElementById('tagCard').addEventListener('pointerenter', layThread);
   }
 
-  // Hero entrance: fades and rises a small stagger apart, as the loom intro rolls away (or at once if it was skipped)
-  var heroTag = document.querySelector('.tag');
-  var heroIn = function (d) {
-    M.animate(document.querySelectorAll('[data-hero]'), { opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { duration: 0.5, delay: M.stagger(0.08, { startDelay: d }), ease: ease });
-    if (heroTag) M.animate(heroTag, { opacity: [0, 1], transform: ['translateY(16px) rotate(-3deg)', 'translateY(0) rotate(-2deg)'] }, { duration: 0.7, delay: d + 0.5, ease: ease });
-  };
-  if (window.bkLoom && !window.bkLoom.done) {
-    window.addEventListener('bk:loomdone', function () {
-      document.querySelectorAll('[data-hero]').forEach(function (h) { h.style.opacity = '0'; });   // hidden while the cloth lifts
-      if (heroTag) heroTag.style.opacity = '0';
-      heroIn(0.25);
-    }, { once: true });
-  } else heroIn(0);
-
   // Story: the rail fills as you read, knots light, stitches draw, tally is struck, the year rolls into place
   var storyBody = document.querySelector('.story-body'), storyFill = document.getElementById('storyFill');
   if (storyBody && storyFill && M.scroll) {
@@ -353,31 +339,32 @@
     M.inView(stepsEl, function () { stepsEl.classList.remove('weave-wait'); }, { margin: '0px 0px -15% 0px' });
   }
 
-  // Hero photo is woven in: alternate strips of cloth lift away, up then down, like the warp of a plain weave
-  if (hp) {
-    var STRIPS = 12;
-    for (var k = 0; k < STRIPS; k++) {
-      (function (k) {
-        var strip = document.createElement('span');
-        strip.setAttribute('aria-hidden', 'true');
-        strip.style.cssText = 'position:absolute;top:0;bottom:0;z-index:2;pointer-events:none;background:#f2ece1;left:' + (k * 100 / STRIPS) + '%;width:calc(' + (100 / STRIPS) + '% + 1px);transform-origin:50% ' + (k % 2 ? '100%' : '0%');
-        hp.appendChild(strip);
-        M.animate(strip, { transform: ['scaleY(1)', 'scaleY(0)'] }, { duration: 0.9, delay: 0.5 + (k % 2 ? 0.35 : 0) + k * 0.03, ease: ease })
-          .then(function () { strip.remove(); });
-      })(k);
-    }
+  // Hero choreography, one function: entrance stagger, tag, price count-up. It runs when the loom intro
+  // has finished (bk:loomdone) or at once if the intro was skipped, never shown or already done.
+  var heroItems = document.querySelectorAll('[data-hero]'), heroTag = document.querySelector('.tag');
+  var loomWaiting = !!(window.bkLoom && !window.bkLoom.done);
+  if (loomWaiting) {   // hidden behind the overlay until startHero reveals them
+    heroItems.forEach(function (h) { h.style.opacity = '0'; });
+    if (heroTag) heroTag.style.opacity = '0';
   }
-
-  // Starting prices count up once the cloth has arrived
-  document.querySelectorAll('[data-count]').forEach(function (el, n) {
-    var to = +el.getAttribute('data-count');
-    el.textContent = '\u20B90';
-    M.animate(0, to, {
-      duration: 1.5, delay: 0.9 + n * 0.12, ease: ease,
-      onUpdate: function (v) { el.textContent = '\u20B9' + Math.round(v).toLocaleString('en-IN'); },
-      onComplete: function () { el.textContent = '\u20B9' + to.toLocaleString('en-IN'); }
+  var heroStarted = false;
+  function startHero() {
+    if (heroStarted) return; heroStarted = true;
+    var d = loomWaiting ? 0.1 : 0;
+    M.animate(heroItems, { opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { duration: 0.5, delay: M.stagger(0.07, { startDelay: d }), ease: ease });
+    if (heroTag) M.animate(heroTag, { opacity: [0, 1], transform: ['translateY(16px) rotate(-3deg)', 'translateY(0) rotate(-2deg)'] }, { duration: 0.6, delay: d + 0.45, ease: ease });
+    document.querySelectorAll('[data-count]').forEach(function (el, n) {
+      var to = +el.getAttribute('data-count');
+      el.textContent = '\u20B90';
+      M.animate(0, to, {
+        duration: 1.2, delay: d + 0.5 + n * 0.1, ease: ease,
+        onUpdate: function (v) { el.textContent = '\u20B9' + Math.round(v).toLocaleString('en-IN'); },
+        onComplete: function () { el.textContent = '\u20B9' + to.toLocaleString('en-IN'); }
+      });
     });
-  });
+  }
+  if (loomWaiting) window.addEventListener('bk:loomdone', startHero, { once: true });
+  else startHero();
 
   // Scroll reveal: each block below the hero fades and rises once as it enters the view.
   // Grid and list children get a small stagger so a row arrives left to right.
