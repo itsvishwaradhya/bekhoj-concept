@@ -72,7 +72,9 @@ check('T2 no undefined arrow-nudge / hang-col classes', !/arrow-nudge|hang-col/.
 // Layout baseline recorded from the pre-change page (d2f8c2c, Tailwind browser build), 1440x900, reduced motion.
 // Re-based in T9: the hero is ~130px shorter at 1440 on purpose (3-line H1, narrower photo column), so every later section moved up by about that much.
 // Re-based in T10 (measured): T9 review spacing moved #sarees up 30px (1066 -> 1036); T10 cards moved #weaves and below down 14px.
-const LAYOUT_BASELINE = { '#sarees': 1036, '#weaves': 2630, '#story': 4374, '#help': 5204, '#faq': 6147, '#cta': 7193, footer: 7750 };
+// Re-based in T11 (measured at 1440x900, reduced motion, jsDelivr aborted, bk:woven set): the partner logo row under the proof strip adds 113px above
+// #sarees and everything below it; the "Ask us first" card gains an email link (+26px, #faq); the collaborations section is gone (-397px, #cta); the footer tagline drops from 48px to 28px.
+const LAYOUT_BASELINE = { '#sarees': 1149, '#weaves': 2743, '#story': 4487, '#help': 5317, '#faq': 6286, '#cta': 6935, footer: 7492 };
 const LAYOUT_TOLERANCE = 0.05; // widened from 2% in T5 (type scale changes shift section heights)
 
 // ---- T5: tokens (static) ----
@@ -171,7 +173,7 @@ for (const prof of PROFILES) {
       }
       const h1 = parseFloat(getComputedStyle(document.querySelector('h1')).fontSize);
       const px = e => parseFloat(getComputedStyle(e).fontSize);
-      const h2s = [...document.querySelectorAll('h2')].filter(e => e.getClientRects().length);
+      const h2s = [...document.querySelectorAll('h2')].filter(e => e.getClientRects().length && !e.classList.contains('sr-only'));
       const cta = document.querySelector('#cta h2');
       const h3s = [...document.querySelectorAll('h3')].filter(e => e.getClientRects().length);
       return { out, h1, cta: px(cta), h2: h2s.filter(e => e !== cta).map(px), h3: h3s.map(px) };
@@ -180,7 +182,7 @@ for (const prof of PROFILES) {
     check(`T5 [${prof.label}] every visible text size in {12,14,16,18,22,28,36,48,60}px, none < 12px`, sizes.out.length === 0, sizes.out.slice(0, 8).join(' | '));
     check(`T5 [${prof.label}] H1 is ${wantH1}px`, sizes.h1 === wantH1, String(sizes.h1));
     const wantH2 = prof.opts.isMobile ? 28 : 36, wantCta = prof.opts.isMobile ? 36 : 48;
-    check(`T5 [${prof.label}] section H2s are ${wantH2}px, CTA H2 is ${wantCta}px`, sizes.h2.length >= 6 && sizes.h2.every(v => v === wantH2) && sizes.cta === wantCta, JSON.stringify({ h2: sizes.h2, cta: sizes.cta }));
+    check(`T5 [${prof.label}] section H2s are ${wantH2}px, CTA H2 is ${wantCta}px`, sizes.h2.length >= 5 && sizes.h2.every(v => v === wantH2) && sizes.cta === wantCta, JSON.stringify({ h2: sizes.h2, cta: sizes.cta }));
     check(`T5 [${prof.label}] every H3 is smaller than the H2s`, sizes.h3.length >= 3 && sizes.h3.every(v => v < wantH2), JSON.stringify(sizes.h3));
     await page.evaluate(() => document.querySelector('#weaves [data-occ]').scrollIntoView({ block: 'center', behavior: 'instant' }));
     await page.click('#weaves [data-occ]');
@@ -326,8 +328,8 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
   await noJs.close();
   for (const number of ['', '919999999999']) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-    // override runs before main.js; config.js (defer, earlier) would overwrite a plain assignment, so pin it with an accessor
-    if (number) await ctx.addInitScript(n => { Object.defineProperty(window, 'BEKHOJ_CONTACT', { configurable: true, get() { return { whatsapp: n, email: 'care@bekhoj.com', message: 'Hi BEKHOJ, I have a question about a saree' }; }, set() {} }); }, number);
+    // serve the real config.js with the number substituted (no init-script override)
+    if (number) await ctx.route('**/assets/js/config.js', route => route.fulfill({ contentType: 'text/javascript', body: cfg.replace('whatsapp: ""', `whatsapp: "${number}"`) }));
     const page = await ctx.newPage();
     await page.goto(BASE + '/', { waitUntil: 'load' });
     await page.waitForTimeout(300);
@@ -335,6 +337,8 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       links: [...document.querySelectorAll('[data-contact]')].map(a => ({ href: a.getAttribute('href'), text: a.textContent.trim(), rel: a.getAttribute('rel') })),
       nums: [...document.querySelectorAll('[data-contact-number]')].map(e => ({ hidden: e.hidden, shown: e.getClientRects().length > 0, text: e.textContent, inHelp: !!e.closest('#help'), inFooter: !!e.closest('footer') })),
       helpText: document.getElementById('help').textContent,
+      numLinks: [...document.querySelectorAll('[data-contact-number] a')].map(a => ({ href: a.getAttribute('href'), rel: a.rel, text: a.textContent, tag: a.parentElement.tagName, parentText: a.parentElement.textContent.trim() })),
+      footerHoursP: [...document.querySelectorAll('footer p')].filter(p => /Monday to Saturday/.test(p.textContent)).map(p => p.querySelector('[data-contact-number]') !== null),
     }));
     if (!number) {
       check('T4 [no number] every [data-contact] is mailto:care@bekhoj.com?subject= labelled "Ask us by email"',
@@ -344,8 +348,24 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       check('T4 [number 919999999999] CTA is wa.me link with prefilled text, "Ask on WhatsApp", rel noopener',
         r.links.length > 0 && r.links.every(l => /^https:\/\/wa\.me\/919999999999\?text=Hi%20BEKHOJ/.test(l.href) && l.text === 'Ask on WhatsApp' && l.rel === 'noopener'), JSON.stringify(r.links));
       check('T4 [number 919999999999] number visible in help card and footer',
-        r.nums.some(n => n.inHelp && n.shown && /919999999999/.test(n.text)) && r.nums.some(n => n.inFooter && n.shown && /919999999999/.test(n.text)), JSON.stringify(r.nums));
+        r.nums.some(n => n.inHelp && n.shown && /\+91 99999 99999/.test(n.text)) && r.nums.some(n => n.inFooter && n.shown && /\+91 99999 99999/.test(n.text)), JSON.stringify(r.nums));
+      check('T11 [number] each number is a wa.me link (rel noopener, grouped "WhatsApp +91 99999 99999") in its own element; footer hours <p> holds no number; help card no longer says "by email"',
+        r.numLinks.length === 2 && r.numLinks.every(l => /^https:\/\/wa\.me\/919999999999\?text=Hi%20BEKHOJ/.test(l.href) && l.rel === 'noopener' && l.text === 'WhatsApp +91 99999 99999' && l.parentText === l.text)
+        && r.footerHoursP.every(v => v === false) && !/by email/i.test(r.helpText) && /Write to us before you order/.test(r.helpText), JSON.stringify({ l: r.numLinks, f: r.footerHoursP }));
     }
+    await ctx.close();
+  }
+  // config.js missing (404): no page error, the email default stays
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await ctx.route('**/assets/js/config.js', route => route.fulfill({ status: 404, body: 'nf' }));
+    const page = await ctx.newPage();
+    const perr = [];
+    page.on('pageerror', e => perr.push(e.message));
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => [...document.querySelectorAll('[data-contact]')].map(a => a.getAttribute('href') + '|' + a.textContent.trim()));
+    check('T11 [config.js 404] no page error and the mailto default is kept', perr.length === 0 && r.length > 0 && r.every(v => v.startsWith('mailto:care@bekhoj.com?subject=') && v.endsWith('|Ask us by email')), JSON.stringify({ perr, r }));
     await ctx.close();
   }
 }
@@ -672,7 +692,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       const hidden = [...document.querySelectorAll('.rv')];
       const bad = hidden.filter(e => e.getBoundingClientRect().top <= vh + 100).length;
       const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
-      const dim = [...document.querySelectorAll('main h2, main img, main article')].filter(e => { const r = e.getBoundingClientRect(); return r.top < vh + 100 && r.bottom > 0 && e.getClientRects().length && !e.closest('[data-hero]'); }).filter(e => eff(e) < 0.99).length;
+      const dim = [...document.querySelectorAll('main h2, main img, main article')].filter(e => { const r = e.getBoundingClientRect(); return r.top < vh + 100 && r.bottom > 0 && e.getClientRects().length && !e.closest('.partners') && !e.closest('[data-hero]'); }).filter(e => eff(e) < 0.99).length;
       return { hidden: hidden.length, bad, dim };
     });
     check(`T7 [${prof.label}] reveal hides nothing at or within 100px of the viewport at load`, loadState.bad === 0 && loadState.dim === 0, JSON.stringify(loadState));
@@ -726,7 +746,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       const dim = await page.evaluate(() => {
         const vh = innerHeight;
         const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
-        return [...document.querySelectorAll('h2, img, article, .weave-card')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top < vh && r.bottom > 0 && !e.closest('.loom'); })
+        return [...document.querySelectorAll('h2, img, article, .weave-card')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && !e.closest('.partners') && r.top < vh && r.bottom > 0 && !e.closest('.loom'); })
           .filter(e => eff(e) < 0.99).map(e => (e.tagName + '.' + String(e.className).slice(0, 20) + ' ' + eff(e).toFixed(2)));
       });
       if (dim.length) bad.push(sel + ': ' + dim.join(', '));
@@ -745,7 +765,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     const hiddenInView = () => {
       const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
       const vh = innerHeight;
-      return [...document.querySelectorAll('main section, main section *, footer *')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top < vh && r.bottom > 0 && e.matches('.rv, h2, img, article, [data-weave], .faq-a, .weave-card'); })
+      return [...document.querySelectorAll('main section, main section *, footer *')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && !e.closest('.partners') && r.top < vh && r.bottom > 0 && e.matches('.rv, h2, img, article, [data-weave], .faq-a, .weave-card'); })
         .filter(e => e.classList.contains('rv') || eff(e) < 0.99).length === 0;
     };
     // (a) chips at the top of the viewport, then filter: cards from far below slide into view without a scroll event
@@ -777,8 +797,8 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     await page.goto(BASE + '/', { waitUntil: 'load' });
     await until7(page, () => !document.querySelector('.loom'), 4000);
     // (c) open the last FAQ item, park the CTA just below the fold, then close: the CTA moves up into view without a scroll
-    const sum = page.locator('details.faq summary').last();
-    await sum.scrollIntoViewIfNeeded();
+    // (summary.click() from script: no scroll, so the CTA below has not been revealed yet)
+    const sum = { click: () => page.evaluate(() => document.querySelector('details.faq:last-of-type summary').click()) };
     await sum.click();
     await page.evaluate(() => {
       const t = document.querySelector('#cta .rv'); if (!t) throw new Error('no .rv in #cta');
@@ -1120,6 +1140,146 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     check(`T10 [${prof.label}] no page errors`, errs.length === 0, errs.join());
     await ctx.close();
   }
+}
+
+// ---- T11: plain labels, one heading system, less repetition, partner row, FAQ measure, honest footer, JSON-LD ----
+{
+  const css11 = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
+  check('T11 collaborations section and its CSS are gone', !/id="collab"|collab-tag/.test(html + css11));
+  const SHOTS11 = process.env.T11_SHOTS || '';
+  for (const prof of PROFILES) {
+    const mobile = !!prof.opts.isMobile;
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    await ctx.addInitScript(() => { try { sessionStorage.setItem('bk:woven', '1'); } catch (e) {} });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    const norm = t => t.replace(/\s+/g, ' ').trim();
+    const d = await page.evaluate(() => {
+      const nm = t => t.replace(/\s+/g, ' ').trim();
+      const eyebrows = ['sarees', 'weaves', 'story', 'help', 'faq'].map(id => {
+        const h2 = document.querySelector('#' + id + ' h2');
+        const p = h2.previousElementSibling;
+        return { id, label: p ? nm(p.textContent) : null, tag: p ? p.tagName : null, h2: nm(h2.textContent) };
+      });
+      const levels = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h => +h.tagName[1]);
+      const skips = levels.filter((l, i) => i > 0 && l > levels[i - 1] + 1);
+      const ems = [...document.querySelectorAll('em')].map(e => ({ ok: !!e.closest('h1, #story h2, #cta h2'), txt: e.textContent }));
+      const clayItalic = [...document.querySelectorAll('body *')].filter(e => {
+        if (e.closest('svg, .loom, .wm-text')) return false;
+        const cs = getComputedStyle(e);
+        return e.getClientRects().length && cs.fontStyle === 'italic' && (cs.color === 'rgb(169, 68, 42)' || cs.color === 'rgb(229, 154, 130)') && !e.closest('h1, #story h2, #cta h2');
+      }).map(e => e.tagName + '.' + String(e.className).slice(0, 30) + ' ' + e.textContent.trim().slice(0, 24));
+      const tag = [...document.querySelectorAll('footer p')].find(p => /Slow cloth/.test(p.textContent));
+      const fh2 = document.querySelector('footer > h2');
+      // visible body text, minus FAQ answers, the delivery ruler, decoration and alt text
+      const parts = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walker.nextNode())) {
+        const el = n.parentElement;
+        if (!el || el.closest('svg, [aria-hidden="true"], script, style, noscript, .loom, .faq-a, .faq-q, .ruler, .sr-only, [hidden]')) continue;
+        if (!el.getClientRects().length) continue;
+        parts.push(n.textContent);
+      }
+      const body = nm(parts.join(' '));
+      window.__body = body;
+      const proof = document.querySelector('section[aria-label="Why order from BEKHOJ"]');
+      const row = document.querySelector('.partners');
+      const imgs = row ? [...row.querySelectorAll('img')] : [];
+      const cs0 = imgs[0] ? getComputedStyle(imgs[0]) : null;
+      const rects = imgs.map(i => i.getBoundingClientRect());
+      const pr = proof.getBoundingClientRect(), steps = proof.querySelector('ul.steps').getBoundingClientRect();
+      const map = document.querySelector('footer svg[role="img"]');
+      return {
+        eyebrows, levels, skips, h1n: document.querySelectorAll('h1').length, ems, clayItalic,
+        tagPx: parseFloat(getComputedStyle(tag).fontSize), fh2: fh2 ? { t: nm(fh2.textContent), sr: fh2.classList.contains('sr-only') } : null,
+        days: (body.match(/2 to 3 business days/gi) || []).length, odop: (body.match(/ODOP|One District One Product/gi) || []).length,
+        tax: (body.match(/tax and shipping/gi) || []).length,
+        row: row ? { inProof: proof.contains(row), below: row.getBoundingClientRect().top >= steps.bottom - 1, n: imgs.length, filter: cs0.filter, op: cs0.opacity,
+          alts: imgs.map(i => i.alt), sameRow: rects.length === 2 && Math.abs((rects[0].top + rects[0].height / 2) - (rects[1].top + rects[1].height / 2)) < 12, text: nm(row.textContent), loaded: imgs.every(i => i.naturalWidth > 0 || i.loading === 'lazy') } : null,
+        map: map ? { label: map.getAttribute('aria-label'), texts: [...map.querySelectorAll('text')].map(t => nm(t.textContent)) } : null,
+        footerAll: nm(document.querySelector('footer').textContent),
+      };
+    });
+    check(`T11 [${prof.label}] section eyebrows are plain labels, no numerals`,
+      JSON.stringify(d.eyebrows.map(e => e.label)) === JSON.stringify(['The sarees', 'The weaves', 'Our story', 'Delivery and returns', 'Questions']) && d.eyebrows.every(e => e.tag === 'P' && !/^[IVX]+\./.test(e.label)), JSON.stringify(d.eyebrows));
+    check(`T11 [${prof.label}] italic clay emphasis only in H1, story H2 and CTA H2 (3 <em>, no other clay italics)`,
+      d.ems.length === 3 && d.ems.every(e => e.ok) && d.clayItalic.length === 0, JSON.stringify({ ems: d.ems, clayItalic: d.clayItalic }));
+    check(`T11 [${prof.label}] footer tagline <= 28px and footer has a visually hidden <h2>Site links</h2>`,
+      d.tagPx <= 28 && d.fh2 && d.fh2.t === 'Site links' && d.fh2.sr, JSON.stringify({ px: d.tagPx, h2: d.fh2 }));
+    check(`T11 [${prof.label}] heading outline: one H1, first heading is the H1, no skipped levels`,
+      d.h1n === 1 && d.levels[0] === 1 && d.skips.length === 0 && d.levels.filter(l => l === 2).length === 7, JSON.stringify(d.levels));
+    check(`T11 [${prof.label}] visible body text: "2 to 3 business days" <= 3, ODOP / One District One Product <= 2, "tax and shipping" <= 3`,
+      d.days <= 3 && d.days >= 1 && d.odop <= 2 && d.odop >= 1 && d.tax <= 3, JSON.stringify({ days: d.days, odop: d.odop, tax: d.tax }));
+    check(`T11 [${prof.label}] peek-tags no longer repeat delivery text`, !(await page.$$eval('.peek-tag', ts => ts.some(t => /business days/i.test(t.textContent)))));
+    check(`T11 [${prof.label}] partner logos: one muted row inside the proof strip section, below the four reasons; grayscale(1) opacity .75; Shoppre caption`,
+      d.row && d.row.inProof && d.row.below && d.row.n === 2 && d.row.filter === 'grayscale(1)' && d.row.op === '0.75' && (mobile || d.row.sameRow)
+      && /International shipping partner/.test(d.row.text) && d.row.alts.join('|') === 'ODOP, One District One Product|Shoppre.com, delivering happiness', JSON.stringify(d.row));
+    {
+      const li = page.locator('.partners .partner').nth(1);
+      await page.evaluate(() => document.querySelector('.partners').scrollIntoView({ behavior: 'instant', block: 'center' }));
+      await page.waitForTimeout(700);
+      await li.hover();
+      await page.waitForTimeout(400);
+      const hv = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.partners .partner:nth-child(2) img')); return { f: c.filter, o: c.opacity }; });
+      await page.mouse.move(2, 2);
+      check(`T11 [${prof.label}] partner logo returns to full colour on hover`, hv.f === 'none' && hv.o === '1', JSON.stringify(hv));
+      await page.evaluate(() => document.querySelector('.partners').insertAdjacentHTML('afterbegin', '<li class="partner" id="fp"><a href="#" id="fpa">x</a><img src="assets/odop-logo.png" width="10" height="10" alt=""></li>'));
+      await page.focus('#fpa');
+      await page.waitForTimeout(400);
+      const fc = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('#fp img')); return { f: c.filter, o: c.opacity }; });
+      await page.evaluate(() => document.getElementById('fp').remove());
+      check(`T11 [${prof.label}] partner logo returns to full colour when a control inside it has focus`, fc.f === 'none' && fc.o === '1', JSON.stringify(fc));
+    }
+    check(`T11 [${prof.label}] footer map says Maheshwar (the town), in <text> and aria-label`,
+      d.map && /Maheshwar in the south west/.test(d.map.label) && !/Maheshwari/.test(d.map.label) && d.map.texts.includes('Maheshwar') && !d.map.texts.includes('Maheshwari'), JSON.stringify(d.map));
+    // FAQ answer measure: open each answer and compare its width with a 65ch probe in the same font
+    const faqm = await page.evaluate(async () => {
+      const out = [];
+      for (const det of document.querySelectorAll('#faq details')) {
+        det.open = true;
+        const a = det.querySelector('.faq-a');
+        const probe = document.createElement('div');
+        probe.style.cssText = 'width:65ch;height:1px;visibility:hidden;position:absolute;left:0;top:0';
+        probe.style.font = getComputedStyle(a).font;
+        a.parentElement.appendChild(probe);
+        out.push({ w: a.getBoundingClientRect().width, ch65: probe.getBoundingClientRect().width, mw: getComputedStyle(a).maxWidth });
+        probe.remove();
+        det.open = false;
+      }
+      return out;
+    });
+    check(`T11 [${prof.label}] every FAQ answer is <= 65ch wide`, faqm.length === 6 && faqm.every(x => x.w <= x.ch65 + 0.5 && parseFloat(x.mw) <= x.ch65 + 0.5), JSON.stringify(faqm));
+    // JSON-LD equals the visible FAQ
+    const ld = await page.evaluate(() => {
+      const nm = t => t.replace(/\s+/g, ' ').trim();
+      const g = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
+      const f = g.find(x => x['@type'] === 'FAQPage').mainEntity;
+      return { ld: f.map(q => [nm(q.name), nm(q.acceptedAnswer.text)]), vis: [...document.querySelectorAll('#faq details')].map(det => [nm(det.querySelector('.faq-q').textContent), nm(det.querySelector('.faq-a').textContent)]) };
+    });
+    check(`T11 [${prof.label}] FAQPage JSON-LD questions and answers equal the visible FAQ, in order`, ld.vis.length === 6 && JSON.stringify(ld.ld) === JSON.stringify(ld.vis), JSON.stringify(ld));
+    check(`T11 [${prof.label}] no page errors`, errs.length === 0, errs.join());
+    if (SHOTS11 && !prof.opts.reducedMotion) {
+      await page.evaluate(() => document.querySelectorAll('#faq details').forEach(x => x.open = false));
+      const w = prof.opts.viewport.width, tag = mobile ? '390' : '1440';
+      for (const [name, sel] of [['proof-partners', 'section[aria-label="Why order from BEKHOJ"]'], ['weaves', '#weaves'], ['help', '#help'], ['faq', '#faq'], ['cta', '#cta'], ['footer', 'footer']]) {
+        await page.evaluate(s => document.querySelector(s).scrollIntoView({ behavior: 'instant', block: 'start' }), sel);
+        await page.waitForTimeout(900);
+        const box = await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { y: r.top + scrollY, h: r.height }; }, sel);
+        await page.screenshot({ path: `${SHOTS11}/${name}-${tag}.png`, fullPage: true, clip: { x: 0, y: box.y, width: w, height: box.h } });
+      }
+    }
+    await ctx.close();
+  }
+  // static: the sticky nav and anchors still resolve and README records the owner actions
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  check('T11 README: WhatsApp number has no leading 0 or 00; Shoppre role to confirm', /no leading 0|without a leading 0/i.test(readme) && /Shoppre/.test(readme) && /OWNER ACTION/.test(readme));
+  check('T11 README lists collection slugs and founder name under OWNER ACTION: verify', /OWNER ACTION: verify/.test(readme) && /texttiles/.test(readme) && /founder/i.test(readme));
 }
 
 // ---- concept redirect ----

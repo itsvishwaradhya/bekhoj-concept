@@ -112,10 +112,9 @@ main:focus { outline: none; }
 .mnum { width: 1.5rem; flex: none; font-family: var(--font-sans); font-size: .75rem; color: var(--color-clay); letter-spacing: .1em; }
 @media (prefers-reduced-motion: reduce) { .burger path, .nlink::after, .btn-sheen::after { animation: none; transition: none; } }
 
-/* ---- collaborations ---- */
-.collab-tag { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 15rem; border: 1px solid rgb(42 34 27 / .1); }
-.collab-tag img { transition: transform .4s var(--ease-out); }
-.collab-tag:hover img { transform: scale(1.05); }
+/* ---- partner logos: one muted row under the proof strip; full colour on hover or focus ---- */
+.partner img { filter: grayscale(1); opacity: .75; transition: filter .25s ease, opacity .25s ease; }
+.partner:hover img, .partner:focus-within img { filter: none; opacity: 1; }
 
 /* ---- faq ---- */
 .faq-sum { display: flex; cursor: pointer; align-items: center; gap: 1.25rem; font-size: 1.125rem; }
@@ -125,7 +124,7 @@ main:focus { outline: none; }
 .faq-sum:hover .faq-num, details[open] .faq-num { color: var(--color-clay); }
 .faq-knot { flex: none; width: 11px; height: 11px; margin-right: 4px; border: 1.5px solid var(--color-clay); background: transparent; transform: rotate(45deg); transition: transform .5s var(--ease-spring), background-color .3s; }
 details[open] .faq-knot { background: var(--color-clay); transform: rotate(225deg) scale(1.15); }
-.faq-a { position: relative; padding-left: 2.75rem; }
+.faq-a { position: relative; padding-left: 2.75rem; max-width: 65ch; }
 .faq-a::before { content: ""; position: absolute; left: .7rem; top: .25rem; bottom: .25rem; width: 2px; background-image: repeating-linear-gradient(180deg, var(--color-clay) 0 6px, transparent 6px 10px); transform-origin: top center; }
 details[open] .faq-a::before { animation: rail-in .7s var(--ease-out) both; }
 @keyframes rail-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
