@@ -15,7 +15,15 @@
     });
     document.querySelectorAll('[data-contact-number]').forEach(function (el) {
       if (!num) return;
-      el.textContent = 'WhatsApp +' + num;
+      // +91 99999 99999 for an Indian mobile number, otherwise just +digits
+      var shown = /^91\d{10}$/.test(num) ? '+91 ' + num.slice(2, 7) + ' ' + num.slice(7) : '+' + num;
+      var a = document.createElement('a');
+      a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent(c.message || '');
+      a.rel = 'noopener';
+      a.className = 'flink text-clay';
+      a.textContent = 'WhatsApp ' + shown;
+      el.textContent = '';
+      el.appendChild(a);
       el.hidden = false;
     });
   })();
@@ -267,7 +275,7 @@
       M.inView(k, function () { k.classList.remove('unlit'); }, { margin: '0px 0px -30% 0px' });
     });
   }
-  document.querySelectorAll('#story .stitch-view, #story .tally, #help .stitch-view, #help .ruler, #faq .stitch-view, #collab .stitch-view, #cta .stitch-view').forEach(function (el) {
+  document.querySelectorAll('#story .stitch-view, #story .tally, #help .ruler, #cta .stitch-view').forEach(function (el) {
     el.classList.add('wait');
     M.inView(el, function () { el.classList.remove('wait'); }, { margin: '0px 0px -15% 0px' });
   });
