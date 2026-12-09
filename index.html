@@ -94,7 +94,6 @@
   html.hero-go [data-hero] { animation: hero-in .5s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(.05s + var(--hi, 0) * .07s); }
   figure[data-hero] .tag { rotate: -2deg; }
   html.hero-go figure[data-hero] .tag { animation: hero-tag .6s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: .55s; }
-  main:focus { outline: none; }
   @keyframes hero-in { from { opacity: 0; transform: translateY(12px); } }
   @keyframes hero-tag { from { opacity: 0; transform: translateY(16px); rotate: -3deg; } }
   @keyframes loom-draw { to { stroke-dashoffset: 0; } }
@@ -221,7 +220,7 @@
       </button>
     </div>
   </div>
-  <div id="menu" class="md:hidden hidden absolute left-0 right-0 top-full max-h-[calc(100dvh-52px)] overflow-y-auto border-t border-line border-b bg-paper">
+  <div id="menu" class="md:hidden hidden absolute left-0 right-0 top-full max-h-[calc(100dvh-104px)] overflow-y-auto border-t border-line border-b bg-paper">
     <div class="px-6 pt-2 pb-6">
       <a class="mlink" href="#sarees"><span class="mnum">01</span>Sarees</a>
       <a class="mlink" href="#weaves"><span class="mnum">02</span>Choose a weave</a>

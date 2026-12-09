@@ -61,9 +61,14 @@
     } else if (returnFocus) btn.focus();
   };
   btn.addEventListener('click', function () { setMenu(!menuIsOpen(), false); });
+  // Close the menu if the layout widens past the mobile breakpoint while it is open (e.g. a tablet rotating)
+  var wide = window.matchMedia('(min-width: 48rem)');
+  var onWide = function () { if (wide.matches && menuIsOpen()) setMenu(false, false); };
+  if (wide.addEventListener) wide.addEventListener('change', onWide); else if (wide.addListener) wide.addListener(onWide);
   menu.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false, false); });
   document.addEventListener('keydown', function (e) {
     if (!menuIsOpen()) return;
+    if (!btn.getClientRects().length) { setMenu(false, false); return; }
     if (e.key === 'Escape') { e.preventDefault(); setMenu(false, true); return; }
     if (e.key !== 'Tab') return;
     var items = Array.prototype.filter.call(nav.querySelectorAll('a[href], button'), function (n) { return n.getClientRects().length > 0; });
@@ -89,6 +94,8 @@
       e.preventDefault();
       window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
       history.replaceState(null, '', location.pathname + location.search);
+      var main = document.getElementById('main');
+      if (main) main.focus({ preventScroll: true });
     });
   });
 
