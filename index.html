@@ -32,6 +32,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/styles.css">
 <script defer src="assets/js/vendor/motion-11.18.2.min.js"></script>
+<script defer src="assets/js/config.js"></script>
 <script defer src="assets/js/main.js"></script>
 <script type="application/ld+json">
 {
@@ -590,7 +591,7 @@
         <li class="hang-card rounded-2xl bg-paper p-6 pt-8" style="--tilt:-1deg">
           <p class="text-[11px] font-medium uppercase tracking-[0.18em] text-clay">Beforehand</p>
           <p class="mt-2 font-medium">Ask us first</p>
-          <p class="mt-2 text-[15px] leading-relaxed text-ink/65">Unsure about the colour, the border or the fabric? Write to us on WhatsApp or email before you order.</p>
+          <p class="mt-2 text-[15px] leading-relaxed text-ink/65">Unsure about the colour, the border or the fabric? Write to us by email before you order. <span data-contact-number hidden></span></p>
         </li>
         <li class="hang-card rounded-2xl bg-paper p-6 pt-8" style="--tilt:.8deg">
           <p class="text-[11px] font-medium uppercase tracking-[0.18em] text-clay">As you order</p>
@@ -723,8 +724,7 @@
         <p class="mt-4 max-w-md text-paper/70">Tax and shipping included.</p>
         <div class="mt-8 flex flex-wrap gap-3">
           <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="btn-sheen rounded-[10px] bg-clay px-8 py-4 font-medium text-white hover:bg-clay/90 active:scale-[0.98] transition-[background-color,transform] duration-200 inline-flex items-center gap-2">Shop sarees <svg class="arrow-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          <!-- TODO: replace the number below with BEKHOJ's WhatsApp number -->
-          <a href="https://wa.me/91XXXXXXXXXX" class="rounded-[10px] border border-paper/25 px-8 py-4 font-medium hover:border-paper/60 transition-colors duration-200">Ask on WhatsApp</a>
+          <a data-contact="primary" href="mailto:care@bekhoj.com?subject=Question%20about%20a%20saree" class="rounded-[10px] border border-paper/25 px-8 py-4 font-medium hover:border-paper/60 transition-colors duration-200">Ask us by email</a>
         </div>
       </div>
       <div class="hidden md:block md:col-span-5 overflow-hidden">
@@ -804,7 +804,7 @@
     <div class="col-span-2 md:col-span-6 md:pl-10">
       <h3 class="text-[11px] font-medium uppercase tracking-[0.18em] text-ink/50">Write to us</h3>
       <a class="flink mt-5 inline-block font-display text-3xl md:text-4xl italic tracking-tight" href="mailto:care@bekhoj.com">care@bekhoj.com</a>
-      <p class="mt-4 text-sm text-ink/60">Monday to Saturday, 9 AM to 6 PM</p>
+      <p class="mt-4 text-sm text-ink/60">Monday to Saturday, 9 AM to 6 PM <span data-contact-number hidden></span></p>
     </div>
   </div>
 

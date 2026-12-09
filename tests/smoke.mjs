@@ -207,8 +207,8 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
 {
   const heads = html.slice(0, html.indexOf('</head>'));
   const order = [...heads.matchAll(/<script[^>]*src="([^"]+)"[^>]*>/g)].map(m => m[0]);
-  check('T3 head loads vendor Motion then main.js, both defer',
-    order.length === 2 && /defer src="assets\/js\/vendor\/motion-11\.18\.2\.min\.js"/.test(order[0]) && /defer src="assets\/js\/main\.js"/.test(order[1]), order.join());
+  check('T3 head loads vendor Motion then main.js, both defer (T4 adds config.js between them)',
+    order.length === 3 && /defer src="assets\/js\/vendor\/motion-11\.18\.2\.min\.js"/.test(order[0]) && /defer src="assets\/js\/config\.js"/.test(order[1]) && /defer src="assets\/js\/main\.js"/.test(order[2]), order.join());
   const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)];
   const kinds = inline.map(m => /ld\+json/.test(m[1]) ? 'jsonld' : /bkLoom/.test(m[2]) ? 'loom' : 'other');
   check('T3 only inline scripts are loom intro + JSON-LD', kinds.length === 2 && kinds.includes('jsonld') && kinds.includes('loom'), kinds.join());
@@ -225,6 +225,48 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     bad: [...document.images].filter(i => i.getClientRects().length > 0 && !(i.complete && i.naturalWidth > 0)).map(i => i.getAttribute('src')) }));
   check('T3 [all JS aborted] page styled and every image loads', m.font.startsWith('"DM Sans"') && m.bg === 'rgb(250, 247, 241)' && m.bad.length === 0, JSON.stringify(m));
   await ctx.close();
+}
+
+// ---- T4: contact config with email fallback ----
+{
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.name === 'node_modules' || e.name === '.git' ? [] :
+    e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const textFiles = walk(ROOT).filter(f => /\.(html|js|mjs|css|md|json)$/.test(f) && !f.endsWith('smoke.mjs') && !f.endsWith('package-lock.json') && !f.includes('/vendor/'));
+  check('T4 placeholder number nowhere in repo', textFiles.every(f => !fs.readFileSync(f, 'utf8').includes('X'.repeat(10))));
+  const cfg = fs.readFileSync(path.join(ROOT, 'assets/js/config.js'), 'utf8');
+  check('T4 config.js defines BEKHOJ_CONTACT with empty whatsapp and care@bekhoj.com',
+    /window\.BEKHOJ_CONTACT\s*=/.test(cfg) && /whatsapp:\s*""/.test(cfg) && /email:\s*"care@bekhoj\.com"/.test(cfg) && /message:\s*"Hi BEKHOJ, I have a question about a saree"/.test(cfg));
+  check('T4 README has OWNER ACTION: WhatsApp number', /OWNER ACTION: WhatsApp number/.test(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')));
+  const noJs = await browser.newContext({ javaScriptEnabled: false });
+  const p0 = await noJs.newPage();
+  await p0.goto(BASE + '/');
+  const h0 = await p0.$$eval('[data-contact]', as => as.map(a => a.getAttribute('href')));
+  check('T4 [JS disabled] CTA is a working mailto', h0.length > 0 && h0.every(h => h.startsWith('mailto:care@bekhoj.com?subject=')), h0.join());
+  await noJs.close();
+  for (const number of ['', '919999999999']) {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    // override runs before main.js; config.js (defer, earlier) would overwrite a plain assignment, so pin it with an accessor
+    if (number) await ctx.addInitScript(n => { Object.defineProperty(window, 'BEKHOJ_CONTACT', { configurable: true, get() { return { whatsapp: n, email: 'care@bekhoj.com', message: 'Hi BEKHOJ, I have a question about a saree' }; }, set() {} }); }, number);
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => ({
+      links: [...document.querySelectorAll('[data-contact]')].map(a => ({ href: a.getAttribute('href'), text: a.textContent.trim(), rel: a.getAttribute('rel') })),
+      nums: [...document.querySelectorAll('[data-contact-number]')].map(e => ({ hidden: e.hidden, shown: e.getClientRects().length > 0, text: e.textContent, inHelp: !!e.closest('#help'), inFooter: !!e.closest('footer') })),
+      helpText: document.getElementById('help').textContent,
+    }));
+    if (!number) {
+      check('T4 [no number] every [data-contact] is mailto:care@bekhoj.com?subject= labelled "Ask us by email"',
+        r.links.length > 0 && r.links.every(l => l.href.startsWith('mailto:care@bekhoj.com?subject=') && l.text === 'Ask us by email'), JSON.stringify(r.links));
+      check('T4 [no number] "Ask us first" copy no longer promises WhatsApp and numbers stay hidden', !/WhatsApp/.test(r.helpText) && r.nums.every(n => n.hidden && !n.shown));
+    } else {
+      check('T4 [number 919999999999] CTA is wa.me link with prefilled text, "Ask on WhatsApp", rel noopener',
+        r.links.length > 0 && r.links.every(l => /^https:\/\/wa\.me\/919999999999\?text=Hi%20BEKHOJ/.test(l.href) && l.text === 'Ask on WhatsApp' && l.rel === 'noopener'), JSON.stringify(r.links));
+      check('T4 [number 919999999999] number visible in help card and footer',
+        r.nums.some(n => n.inHelp && n.shown && /919999999999/.test(n.text)) && r.nums.some(n => n.inFooter && n.shown && /919999999999/.test(n.text)), JSON.stringify(r.nums));
+    }
+    await ctx.close();
+  }
 }
 
 // ---- concept redirect ----
