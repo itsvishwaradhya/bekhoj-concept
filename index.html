@@ -193,8 +193,6 @@
 })();
 </script>
 
-<!-- reading-progress thread: lays itself along the top of the screen as you scroll -->
-<div class="pointer-events-none fixed left-0 right-0 top-0 z-50 h-[3px]" aria-hidden="true"><span id="tbFill"></span><span id="tbShuttle" class="tb-shuttle"></span></div>
 
 <!-- ============ Trust bar: three plain facts, static. On a phone it shows the first one in full ============ -->
 <div class="trust bg-ink text-sm text-paper">
@@ -203,6 +201,8 @@
 
 <!-- ============ Navigation (sticky; condenses from 64 to 52px once the hero has scrolled away) ============ -->
 <header id="nav" class="sticky top-0 z-40 bg-paper/95 backdrop-blur border-b border-transparent">
+  <!-- reading-progress thread: lies along the lower edge of the header so it never touches the logo -->
+  <div class="pointer-events-none absolute bottom-0 left-0 right-0 h-[3px]" aria-hidden="true"><span id="tbFill"></span><span id="tbShuttle" class="tb-shuttle"></span></div>
   <div class="mx-auto max-w-6xl px-6 h-full flex items-center justify-between">
     <a href="https://www.bekhoj.com" aria-label="BEKHOJ INDIA home">
       <img src="assets/img/logo.svg" width="78" height="49" alt="BEKHOJ INDIA" class="nav-logo w-auto">
@@ -236,31 +236,31 @@
 
 <!-- ============ 1. Hero: what it is, where it is from, what it costs ============ -->
 <section id="hero">
-  <div class="mx-auto max-w-6xl px-6 pt-10 pb-16 md:pt-16 md:pb-24 grid md:grid-cols-12 gap-12 md:gap-10 items-center">
-    <div class="md:col-span-6">
+  <div class="mx-auto max-w-6xl px-6 pt-6 pb-16 md:pt-12 md:pb-24 grid md:grid-cols-12 gap-8 md:gap-10 items-center">
+    <div class="md:col-span-7">
       <p data-hero class="flex items-center gap-3 text-sm text-ink-3">
         <span class="font-deva text-base text-clay" lang="hi">भारत एक खोज</span>
         <span class="h-3 w-px bg-ink/20"></span>
         <span>Handwoven in Madhya Pradesh</span>
       </p>
-      <h1 data-hero class="mt-6 text-balance font-display text-3xl leading-[1.05] sm:text-4xl lg:text-5xl font-normal tracking-tight">
-        Chanderi and Maheshwari sarees, from the towns that <em class="stitch italic text-clay">gave them their names</em>
+      <h1 data-hero class="mt-6 md:mt-5 text-balance font-display text-3xl leading-[1.05] sm:text-4xl lg:text-5xl font-normal tracking-tight">
+        Chanderi and Maheshwari, from the towns that <em class="stitch italic text-clay">named them</em>
       </h1>
       <p data-hero class="mt-6 max-w-lg text-lg leading-relaxed text-ink-2">
         Woven by hand over days, not minutes. Sold at one clear price, with tax and shipping already in it.
       </p>
-      <div data-hero class="mt-8 flex flex-wrap items-center gap-3">
-        <a href="#sarees" class="btn-sheen rounded-[10px] bg-clay px-8 py-4 text-base font-medium text-white hover:bg-clay/90 active:scale-[0.98] transition-[background-color,transform] duration-200">Shop sarees</a>
-        <a href="#weaves" class="rounded-[10px] border border-line-strong px-8 py-4 text-base font-medium hover:border-ink transition-colors duration-200">Which weave suits me?</a>
+      <div data-hero class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <a href="#sarees" class="btn-sheen flex min-h-12 items-center justify-center rounded-[10px] bg-clay px-8 py-4 text-base font-medium text-white hover:bg-clay/90 active:scale-[0.98] transition-[background-color,transform] duration-200">See the sarees</a>
+        <a href="#weaves" class="flex min-h-12 items-center justify-center rounded-[10px] border border-line-strong px-8 py-4 text-base font-medium hover:border-ink transition-colors duration-200">Which weave suits me?</a>
       </div>
       <!-- government recognition: worded as the DPIIT certificate states it (recognition, not funding or endorsement).
            The ODOP mark stands in for a government icon; the national emblem is not for private use (State Emblem of India Act, 2005). -->
-      <div data-hero class="mt-7 flex items-center gap-4">
+      <div data-hero class="mt-7 md:mt-5 flex items-center gap-4">
         <img src="assets/odop-logo.png" width="300" height="138" alt="ODOP, One District One Product" class="h-10 w-auto shrink-0">
         <span class="h-9 w-px shrink-0 bg-ink/15" aria-hidden="true"></span>
         <p class="text-sm leading-snug text-ink-3"><span class="block font-medium text-ink">Recognised by the Government of India</span>DPIIT startup recognition &middot; Part of ODOP</p>
       </div>
-      <dl data-hero class="mt-8 grid grid-cols-2 max-w-md gap-6 border-t border-line pt-6">
+      <dl data-hero class="mt-8 md:mt-5 grid grid-cols-2 max-w-md gap-6 border-t border-line pt-6">
         <div>
           <dt class="text-sm text-ink-3">Chanderi from</dt>
           <dd class="mt-1 font-display text-2xl num" data-count="2500">&#8377;2,500</dd>
@@ -272,13 +272,13 @@
       </dl>
     </div>
 
-    <figure data-hero class="relative md:col-span-6">
+    <figure data-hero class="relative order-first md:order-none md:col-span-5">
       <!-- an offset border behind the photo, like the stripe framing a saree's pallu -->
-      <span class="pointer-events-none absolute inset-0 translate-x-3 translate-y-3 rounded-2xl border border-clay/40" aria-hidden="true">
+      <span class="pointer-events-none absolute inset-0 hidden translate-x-3 translate-y-3 rounded-2xl border border-clay/40 md:block" aria-hidden="true">
         <span class="absolute -bottom-[3px] -right-[3px] h-[5px] w-[5px] rotate-45 bg-clay"></span>
       </span>
       <a href="https://www.bekhoj.com/products/purple-pattu-silk" class="hero-photo relative block overflow-hidden rounded-2xl bg-sand" aria-label="Purple Chanderi pattu silk saree, ₹10,850">
-        <img src="assets/img/saree-purple.jpg" width="640" height="640" alt="Purple Chanderi pattu silk saree draped to show its gold border" class="aspect-[4/5] md:aspect-square w-full object-cover" fetchpriority="high">
+        <img src="assets/img/saree-purple.jpg" width="640" height="640" alt="Purple Chanderi pattu silk saree with a gold zari border, photographed folded on a floor" class="aspect-[4/3] md:aspect-square w-full object-cover" fetchpriority="high">
         <span class="lens" aria-hidden="true"></span>
         <span class="look-chip absolute bottom-3 right-3 z-[3] inline-flex items-center gap-1.5 rounded-full bg-paper/90 px-3 py-1.5 text-xs text-ink-2 backdrop-blur" aria-hidden="true">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
@@ -286,8 +286,8 @@
         </span>
       </a>
       <!-- paper tag, like the one tied to every saree -->
-      <figcaption class="tag absolute -bottom-6 left-4 md:-left-8 w-60 p-4 pl-9 text-sm">
-        <span class="tag-string" aria-hidden="true"></span>
+      <figcaption class="tag relative mt-4 w-full p-4 pl-9 text-sm md:absolute md:-bottom-6 md:-left-8 md:mt-0 md:w-60">
+        <span class="tag-string hidden md:block" aria-hidden="true"></span>
         <p class="font-display text-lg leading-tight">Chanderi pattu silk</p>
         <p class="mt-1 text-ink-3">Pure mulberry silk, gold zari border</p>
         <p class="mt-3 flex items-baseline justify-between border-t border-dashed border-line pt-2">
@@ -449,7 +449,7 @@
   </div>
   <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
     <p class="text-base text-ink-2">Every price includes tax and shipping. Add fall and pico on any saree page and it arrives ready to drape.</p>
-    <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="flink inline-flex items-center gap-1.5 text-sm font-medium text-clay">See all Madhya Pradesh sarees <svg class="arrow-i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="flink inline-flex items-center gap-1.5 text-sm font-medium text-clay">Shop all sarees <svg class="arrow-i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="sr-only">(on bekhoj.com)</span></a>
   </div>
 </section>
 
@@ -492,7 +492,7 @@
             <div class="grid grid-cols-[7.5rem_1fr] gap-4 py-3"><dt class="text-ink-3">On the loom</dt><dd class="num">4 to 5 days for one saree</dd></div>
             <div class="grid grid-cols-[7.5rem_1fr] gap-4 py-3"><dt class="text-ink-3">Prices from</dt><dd class="num">&#8377;3,799</dd></div>
           </dl>
-          <a href="https://www.bekhoj.com/collections/madhya-pradesh-texttiles-maheshwari" class="mt-6 inline-flex rounded-[10px] border border-line-strong px-6 py-3 text-sm font-medium hover:border-ink transition-colors duration-200 gap-2">Shop Maheshwari <svg class="arrow-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a href="https://www.bekhoj.com/collections/madhya-pradesh-texttiles-maheshwari" class="mt-6 inline-flex rounded-[10px] border border-line-strong px-6 py-3 text-sm font-medium hover:border-ink transition-colors duration-200 gap-2">Shop Maheshwari <svg class="arrow-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="sr-only">(on bekhoj.com)</span></a>
         </div>
       </article>
 
@@ -510,7 +510,7 @@
             <div class="grid grid-cols-[7.5rem_1fr] gap-4 py-3"><dt class="text-ink-3">Woven from</dt><dd>Silk, cotton and zari together</dd></div>
             <div class="grid grid-cols-[7.5rem_1fr] gap-4 py-3"><dt class="text-ink-3">Prices from</dt><dd class="num">&#8377;2,500</dd></div>
           </dl>
-          <a href="https://www.bekhoj.com/collections/madhya-pradesh-texttiles-chanderi" class="mt-6 inline-flex rounded-[10px] border border-line-strong px-6 py-3 text-sm font-medium hover:border-ink transition-colors duration-200 gap-2">Shop Chanderi <svg class="arrow-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a href="https://www.bekhoj.com/collections/madhya-pradesh-texttiles-chanderi" class="mt-6 inline-flex rounded-[10px] border border-line-strong px-6 py-3 text-sm font-medium hover:border-ink transition-colors duration-200 gap-2">Shop Chanderi <svg class="arrow-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="sr-only">(on bekhoj.com)</span></a>
         </div>
       </article>
     </div>
@@ -572,7 +572,7 @@
           <p class="mt-2 text-lg leading-relaxed text-ink-2">In January, Bekhoj was recognised as a startup by the Department for Promotion of Industry and Internal Trade, Government of India.</p>
         </div>
       </div>
-      <p class="mt-8 text-base">Do you weave or make by hand? <a href="https://www.bekhoj.com/pages/providers" class="flink inline-flex items-center gap-1.5 font-medium text-clay">Become a Bekhoj partner <svg class="arrow-i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+      <p class="mt-8 text-base">Do you weave or make by hand? <a href="https://www.bekhoj.com/pages/providers" class="flink inline-flex items-center gap-1.5 font-medium text-clay">Become a Bekhoj partner <svg class="arrow-i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="sr-only">(on bekhoj.com)</span></a></p>
     </div>
     <aside class="md:col-span-5">
       <div class="motif rounded-2xl bg-sand p-8 md:p-10">
@@ -604,7 +604,7 @@
         <p class="mt-4 text-sm text-ink-3"><span class="font-display italic text-clay">IV.</span> Your saree, on its way</p>
         <h2 class="mt-2 font-display text-2xl md:text-3xl font-normal tracking-tight">Choose once, and <em class="stitch-view text-clay">keep it for years</em></h2>
         <p class="mt-4 leading-relaxed text-ink-2">We don't take back sarees that arrive as described. Every return is a second journey and a second parcel, and handloom is made to be kept. So we would rather help you choose well the first time.</p>
-        <a href="https://www.bekhoj.com/pages/return-refund" class="flink mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-clay">Read the full return policy <svg class="arrow-i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="https://www.bekhoj.com/pages/return-refund" class="flink mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-clay">Read the full return policy <svg class="arrow-i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="sr-only">(on bekhoj.com)</span></a>
       </div>
       <ul class="md:col-span-7 grid sm:grid-cols-2 gap-x-5 gap-y-9 pt-5">
         <li class="hang-card rounded-2xl bg-paper p-6 pt-8" style="--tilt:-1deg">
@@ -742,7 +742,7 @@
         </div>
         <p class="mt-4 max-w-md text-paper/70">Tax and shipping included.</p>
         <div class="mt-8 flex flex-wrap gap-3">
-          <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="btn-sheen rounded-[10px] bg-clay px-8 py-4 font-medium text-white hover:bg-clay/90 active:scale-[0.98] transition-[background-color,transform] duration-200 inline-flex items-center gap-2">Shop sarees <svg class="arrow-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="btn-sheen rounded-[10px] bg-clay px-8 py-4 font-medium text-white hover:bg-clay/90 active:scale-[0.98] transition-[background-color,transform] duration-200 inline-flex items-center gap-2">Shop all sarees <svg class="arrow-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="sr-only">(on bekhoj.com)</span></a>
           <a data-contact="primary" href="mailto:care@bekhoj.com?subject=Question%20about%20a%20saree" class="rounded-[10px] border border-paper/25 px-8 py-4 font-medium hover:border-paper/60 transition-colors duration-200">Ask us by email</a>
         </div>
       </div>
@@ -805,9 +805,9 @@
     <div class="md:col-span-3">
       <h3 class="text-xs font-medium uppercase tracking-[0.18em] text-ink-3">Shop</h3>
       <ul class="mt-5 space-y-3 text-ink-2">
-        <li><a class="flink hover:text-ink transition-colors duration-200" href="https://www.bekhoj.com/collections/madhya-pradesh">All Madhya Pradesh sarees</a></li>
-        <li><a class="flink hover:text-ink transition-colors duration-200" href="https://www.bekhoj.com/collections/madhya-pradesh-texttiles-chanderi">Chanderi</a></li>
-        <li><a class="flink hover:text-ink transition-colors duration-200" href="https://www.bekhoj.com/collections/madhya-pradesh-texttiles-maheshwari">Maheshwari</a></li>
+        <li><a class="flink hover:text-ink transition-colors duration-200" href="https://www.bekhoj.com/collections/madhya-pradesh">Shop all sarees</a></li>
+        <li><a class="flink hover:text-ink transition-colors duration-200" href="https://www.bekhoj.com/collections/madhya-pradesh-texttiles-chanderi">Shop Chanderi</a></li>
+        <li><a class="flink hover:text-ink transition-colors duration-200" href="https://www.bekhoj.com/collections/madhya-pradesh-texttiles-maheshwari">Shop Maheshwari</a></li>
         <li><a class="flink hover:text-ink transition-colors duration-200" href="https://www.bekhoj.com/pages/providers">Become a partner</a></li>
       </ul>
     </div>

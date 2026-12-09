@@ -70,7 +70,8 @@ check('T2 assets/css/styles.css < 60 KB', cssSize < 60 * 1024, String(cssSize));
 check('T2 loom CSS stays inline', /<style>[\s\S]*\.loom[\s\S]*<\/style>/.test(html));
 check('T2 no undefined arrow-nudge / hang-col classes', !/arrow-nudge|hang-col/.test(html));
 // Layout baseline recorded from the pre-change page (d2f8c2c, Tailwind browser build), 1440x900, reduced motion.
-const LAYOUT_BASELINE = { '#sarees': 1196, '#weaves': 2771, '#story': 4492, '#help': 5322, '#faq': 6272, '#cta': 7318, footer: 7874 };
+// Re-based in T9: the hero is ~130px shorter at 1440 on purpose (3-line H1, narrower photo column), so every later section moved up by about that much.
+const LAYOUT_BASELINE = { '#sarees': 1066, '#weaves': 2646, '#story': 4389, '#help': 5219, '#faq': 6162, '#cta': 7208, footer: 7765 };
 const LAYOUT_TOLERANCE = 0.05; // widened from 2% in T5 (type scale changes shift section heights)
 
 // ---- T5: tokens (static) ----
@@ -111,7 +112,7 @@ for (const prof of PROFILES) {
   await page.waitForTimeout(500);
   const imgs = await page.$$eval('img', els => els.map(i => ({ src: i.getAttribute('src'), w: i.getAttribute('width'), h: i.getAttribute('height'),
     alt: i.getAttribute('alt'), loading: i.getAttribute('loading'), dec: i.getAttribute('decoding'), fp: i.getAttribute('fetchpriority'),
-    hero: !!i.closest('.hero-photo'), above: !!i.closest('header, main > section:first-of-type') })));
+    hero: !!i.closest('.hero-photo'), above: !!i.closest('header, #hero') })));
   check(`T1 [${prof.label}] every img has src, width, height, alt`, imgs.length > 0 && imgs.every(i => i.src && i.w && i.h && i.alt !== null), JSON.stringify(imgs.filter(i => !(i.src && i.w && i.h && i.alt !== null))));
   const hero = imgs.filter(i => i.hero);
   check(`T1 [${prof.label}] hero img: fetchpriority=high, no loading attr, preload matches`,
@@ -127,7 +128,11 @@ for (const prof of PROFILES) {
   for (let y = 0; y < total + 600; y += 600) { await page.evaluate(v => window.scrollTo(0, v), y); await page.waitForTimeout(80); }
   await page.waitForTimeout(500);
   const broken = await page.$$eval('img', els => els.filter(i => i.getClientRects().length > 0 && !(i.complete && i.naturalWidth > 0)).map(i => i.getAttribute('src')));
-  // (images in display:none containers, e.g. the CTA photo on mobile, are never fetched by lazy loading, so they are excluded)
+  // Images in display:none containers are never fetched by lazy loading, so they are skipped above. The skip list is
+  // explicit per profile: nothing is hidden on desktop; on mobile only the closing-CTA photo is (removed from the layout below md).
+  const skipped = await page.$$eval('img', els => els.filter(i => i.getClientRects().length === 0).map(i => i.getAttribute('src')));
+  const expectSkipped = prof.opts.isMobile ? ['assets/img/saree-mustard.jpg'] : [];
+  check(`T9 [${prof.label}] only the expected images are skipped as display:none`, JSON.stringify(skipped) === JSON.stringify(expectSkipped), JSON.stringify(skipped));
   check(`T1 [${prof.label}] every img complete with naturalWidth > 0 after scrolling`, broken.length === 0, broken.join());
   // ---- T5: tokens, contrast, type scale ----
   {
@@ -919,6 +924,82 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       check(`T8 [${prof.label}] focus trap released after closing (Tab leaves the header)`, !rel.inNav, JSON.stringify(rel));
     }
     check(`T8 [${prof.label}] no page errors`, errs.length === 0, errs.join());
+    await ctx.close();
+  }
+}
+
+// ---- T9: a product in the first mobile screen, consistent CTA labels, stable layout ----
+{
+  const until9 = (page, fn, ms = 3000) => page.waitForFunction(fn, null, { timeout: ms, polling: 25 }).then(() => true, () => false);
+  for (const prof of PROFILES) {
+    const mobile = !!prof.opts.isMobile;
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    await ctx.addInitScript(() => {
+      window.__cls = 0;
+      try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); } catch (e) {}
+    });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until9(page, () => !document.querySelector('.loom'), 5000);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(800);
+    if (mobile) {
+      const m = await page.evaluate(() => {
+        const img = document.querySelector('#hero .hero-photo img').getBoundingClientRect();
+        const btns = [...document.querySelectorAll('#hero [data-hero] a[href^="#"]')].map(a => { const r = a.getBoundingClientRect(); return { w: r.width, h: r.height, top: r.top, left: r.left }; });
+        const h1 = document.querySelector('h1').getBoundingClientRect(), tag = document.querySelector('#hero figcaption');
+        const tr = tag.getBoundingClientRect(), ir = document.querySelector('#hero .hero-photo').getBoundingClientRect();
+        return { imgTop: img.top, visible: Math.min(img.bottom, innerHeight) - Math.max(img.top, 0), btns, vw: document.documentElement.clientWidth,
+          tagBelow: tr.top >= ir.bottom - 0.5, tagPos: getComputedStyle(tag).position, h1OverTag: !(h1.bottom <= tr.top || h1.top >= tr.bottom), imgFirst: ir.top < h1.top };
+      });
+      check(`T9 [${prof.label}] hero photo starts above 664 and shows >= 200px in the first screen`, m.imgTop < 664 && m.visible >= 200, JSON.stringify({ top: m.imgTop, visible: m.visible }));
+      const [a, b] = m.btns;
+      check(`T9 [${prof.label}] both hero CTAs are full width, equal (+-1px), >= 48px tall, stacked`,
+        m.btns.length === 2 && Math.abs(a.w - b.w) <= 1 && Math.abs(a.w - (m.vw - 48)) <= 1 && a.h >= 48 && b.h >= 48 && b.top >= a.top + a.h - 1 && Math.abs(a.left - b.left) <= 1, JSON.stringify(m.btns));
+      check(`T9 [${prof.label}] photo comes first, the tag sits below it (static) and does not cover the H1`, m.imgFirst && m.tagBelow && m.tagPos === 'relative' && !m.h1OverTag, JSON.stringify(m));
+    } else {
+      const d = await page.evaluate(() => { const h = document.querySelector('h1'), lh = parseFloat(getComputedStyle(h).lineHeight);
+        return { h: h.getBoundingClientRect().height, lh, ratio: h.getBoundingClientRect().height / lh, dl: document.querySelector('#hero dl').getBoundingClientRect().bottom + scrollY, vh: innerHeight }; });
+      check(`T9 [${prof.label}] H1 is <= 3 lines and the price list ends above the fold`, d.ratio <= 3.3 && d.dl <= d.vh, JSON.stringify(d));
+      const cta = await page.evaluate(() => { const i = document.querySelector('#cta img'), r = i.getBoundingClientRect(), c = document.querySelector('#cta .rounded-3xl').getBoundingClientRect();
+        return { w: r.width, h: r.height, fills: Math.abs(r.height - c.height) <= 2 && r.right <= c.right + 1 }; });
+      check(`T9 [${prof.label}] closing CTA photo column shows and fills the card height`, cta.w > 300 && cta.fills, JSON.stringify(cta));
+    }
+    // labels
+    const L = await page.evaluate(() => {
+      const vis = a => [...a.childNodes].map(function f(n) { return n.nodeType === 3 ? n.textContent : (n.nodeType === 1 && !n.matches('svg, .sr-only') ? [...n.childNodes].map(f).join('') : ''); }).join('').replace(/\s+/g, ' ').trim();
+      const inNav = a => a.closest('#nav, footer');
+      const hashSarees = [...document.querySelectorAll('a[href^="#sarees"]')].filter(a => !inNav(a)).map(vis);
+      const navSarees = [...document.querySelectorAll('#nav a[href^="#sarees"]')].length;
+      const coll = [...document.querySelectorAll('a[href*="bekhoj.com/collections/"]')].filter(a => !a.closest('#nav')).map(a => ({ href: a.getAttribute('href').split('/').pop(), t: vis(a) }));
+      const ext = [...document.querySelectorAll('main a[href^="https://www.bekhoj.com"]')].filter(a => !a.closest('#sarees article, .hero-photo')).map(a => ({ t: vis(a), arrow: !!a.querySelector('svg[aria-hidden="true"]'), sr: [...a.querySelectorAll('.sr-only')].map(x => x.textContent.trim()) }));
+      return { hashSarees, navSarees, coll, ext };
+    });
+    check(`T9 [${prof.label}] every in-page CTA to #sarees reads "See the sarees"`, L.hashSarees.length >= 1 && L.hashSarees.every(t => t === 'See the sarees'), JSON.stringify(L.hashSarees));
+    const want = { 'madhya-pradesh': 'Shop all sarees', 'madhya-pradesh-texttiles-chanderi': 'Shop Chanderi', 'madhya-pradesh-texttiles-maheshwari': 'Shop Maheshwari' };
+    check(`T9 [${prof.label}] every bekhoj.com/collections link reads Shop all sarees / Shop Chanderi / Shop Maheshwari (mobile header: "Shop")`,
+      L.coll.length >= 6 && L.coll.every(c => want[c.href] === c.t), JSON.stringify(L.coll.filter(c => want[c.href] !== c.t)));
+    check(`T9 [${prof.label}] every external bekhoj.com link in main has an aria-hidden arrow and "(on bekhoj.com)" for screen readers`,
+      L.ext.length >= 4 && L.ext.every(e => e.arrow && e.sr.length === 1 && e.sr[0] === '(on bekhoj.com)'), JSON.stringify(L.ext.filter(e => !(e.arrow && e.sr.length === 1))));
+    const alt = await page.$eval('#hero .hero-photo img', i => i.alt);
+    check(`T9 [${prof.label}] hero alt does not say "draped" and describes the photo`, !/drape/i.test(alt) && /purple/i.test(alt) && alt.length > 30, alt);
+    // layout stability
+    await page.waitForTimeout(500);
+    const cls = await page.evaluate(() => window.__cls);
+    check(`T9 [${prof.label}] cumulative layout shift after load < 0.05`, cls < 0.05, cls.toFixed(4));
+    // progress thread no longer overlaps the logo
+    const pr = await page.evaluate(() => { const f = document.getElementById('tbFill').parentElement.getBoundingClientRect(), l = document.querySelector('#nav .nav-logo').getBoundingClientRect();
+      return { inHeader: !!document.getElementById('tbFill').closest('#nav'), overlap: !(f.bottom <= l.top || f.top >= l.bottom) }; });
+    await page.evaluate(() => window.scrollTo({ top: 2000, behavior: 'instant' }));
+    await page.waitForTimeout(400);
+    const pr2 = await page.evaluate(() => { const f = document.getElementById('tbFill').parentElement.getBoundingClientRect(), l = document.querySelector('#nav .nav-logo').getBoundingClientRect(), n = document.getElementById('nav').getBoundingClientRect();
+      return { overlap: !(f.bottom <= l.top || f.top >= l.bottom), inside: f.bottom <= n.bottom + 0.5 && f.top >= n.top, logoBottom: l.bottom, fillTop: f.top }; });
+    check(`T9 [${prof.label}] reading-progress thread sits in the header's lower edge and never overlaps the logo`, pr.inHeader && !pr.overlap && !pr2.overlap && pr2.inside, JSON.stringify({ pr, pr2 }));
+    check(`T9 [${prof.label}] no page errors`, errs.length === 0, errs.join());
     await ctx.close();
   }
 }
