@@ -30,3 +30,4 @@ npm run vendor   # copies node_modules/motion/dist/motion.js (already minified) 
 ## Owner actions
 
 - **OWNER ACTION: WhatsApp number.** Set `whatsapp` in `assets/js/config.js` to the full number with country code, digits only (for example `"919876543210"`). Until then the "Ask us" button is an email link to care@bekhoj.com (the address already used in the FAQ). Once set, the button becomes "Ask on WhatsApp" with a prefilled message and the number shows in the "Ask us first" card and the footer.
+- **OWNER ACTION: confirm district names.** Each saree card says where the weave comes from ("Chanderi · Chanderi, Ashoknagar district", "Maheshwari · Maheshwar, Khargone district"). These are the standard districts for the two towns but were not supplied by the owner; confirm or correct them in the `#sarees` cards in `index.html`.

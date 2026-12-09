@@ -1004,6 +1004,127 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
   }
 }
 
+// ---- T10: flat product grid, provenance on cards, peek-tag hidden until hover or focus ----
+{
+  const SHOTS = process.env.T10_SHOTS || '';
+  const until10 = (page, fn, ms = 4000) => page.waitForFunction(fn, null, { timeout: ms, polling: 25 }).then(() => true, () => false);
+  for (const prof of PROFILES) {
+    const mobile = !!prof.opts.isMobile;
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until10(page, () => !document.querySelector('.loom'), 5000);
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => document.getElementById('sarees').scrollIntoView({ behavior: 'instant' }));
+    await page.waitForTimeout(700);
+    // make sure every card has finished its reveal before measuring
+    await page.evaluate(async () => { for (const a of document.querySelectorAll('#sarees article')) { a.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise(r => setTimeout(r, 60)); } });
+    await page.waitForTimeout(600);
+    const G = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('#sarees article[data-weave]')];
+      const lh = e => { const cs = getComputedStyle(e); return parseFloat(cs.lineHeight); };
+      return {
+        n: cards.length, lift: document.querySelectorAll('.lift').length,
+        cards: cards.map(c => {
+          const h3 = c.querySelector('h3'), a = h3 && h3.querySelector('a'), price = c.querySelector('p.num');
+          const prov = [...c.querySelectorAll('p')].find(p => /district/.test(p.textContent));
+          return {
+            priceTop: Math.round(price.getBoundingClientRect().top * 10) / 10, priceBelowTitle: price.getBoundingClientRect().top >= h3.getBoundingClientRect().bottom - 0.5,
+            lines: Math.round(h3.getBoundingClientRect().height / lh(h3)), a: !!a, aText: a && a.textContent.trim(), aHasPrice: !!a && /₹|&#8377;|\d,\d{3}/.test(a.textContent),
+            aCount: c.querySelectorAll('a').length, h3Text: h3.textContent.trim(), price: price.textContent.trim(),
+            prov: prov && prov.textContent.trim(), provColor: prov && getComputedStyle(prov).color, provFs: prov && parseFloat(getComputedStyle(prov).fontSize),
+            weave: c.dataset.weave,
+          };
+        }),
+      };
+    });
+    const rows = {};
+    for (const c of G.cards) (rows[c.priceTop] = rows[c.priceTop] || []).push(c);
+    // group by row using card top
+    const tops = await page.$$eval('#sarees article[data-weave]', els => els.map(e => Math.round(e.getBoundingClientRect().top + scrollY)));
+    const byRow = {}; tops.forEach((t, i) => { (byRow[t] = byRow[t] || []).push(G.cards[i].priceTop); });
+    const rowsOk = Object.values(byRow).every(r => Math.max(...r) - Math.min(...r) <= 1);
+    const nRows = Object.keys(byRow).length;
+    if (!mobile) check(`T10 [${prof.label}] price top aligned (±1px) within each of the ${nRows} grid rows; no .lift`, G.n === 6 && rowsOk && nRows === 2 && G.lift === 0, JSON.stringify({ byRow, lift: G.lift }));
+    else check(`T10 [${prof.label}] one column, price top aligned, no .lift`, nRows === 6 && rowsOk && G.lift === 0, JSON.stringify({ byRow, lift: G.lift }));
+    check(`T10 [${prof.label}] every card title is <= 2 lines and the price sits below the title`, G.cards.every(c => c.lines <= 2 && c.priceBelowTitle), JSON.stringify(G.cards.map(c => [c.lines, c.priceBelowTitle])));
+    check(`T10 [${prof.label}] no .lift rule in the stylesheet`, await page.evaluate(() => ![...document.styleSheets].some(s => { try { return [...s.cssRules].some(r => /\.lift\b/.test(r.cssText)); } catch (e) { return false; } })));
+    check(`T10 [${prof.label}] each card has a provenance line (weave · town, district) in ink-3 at >= 12px`,
+      G.cards.every(c => c.prov && (c.weave === 'chanderi' ? /^Chanderi · Chanderi, Ashoknagar district$/ : /^Maheshwari · Maheshwar, Khargone district$/).test(c.prov) && c.provColor === 'rgb(110, 98, 88)' && c.provFs >= 12), JSON.stringify(G.cards.map(c => [c.prov, c.provColor])));
+    check(`T10 [${prof.label}] card <h3> wraps the single product link; link text is the product name without price`,
+      G.cards.every(c => c.a && c.aCount === 1 && c.aText.length > 8 && c.aText === c.h3Text && !c.aHasPrice), JSON.stringify(G.cards.map(c => [c.aCount, c.aText, c.aHasPrice])));
+    // the stretched link makes the whole card clickable
+    const hit = await page.evaluate(() => [...document.querySelectorAll('#sarees article[data-weave]')].map(c => { c.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = c.querySelector('img').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, Math.min(r.top + r.height / 2, innerHeight - 2)); return !!e && (!!e.closest('a') ? e.closest('article') === c : null); }));
+    check(`T10 [${prof.label}] photo area of a card is part of its link (stretched link)`, hit.filter(x => x === true).length >= 1 && hit.every(x => x !== false), JSON.stringify(hit));
+    // chip counts
+    const counts = await page.$$eval('#sarees [data-filter]', els => els.map(e => [e.dataset.filter, e.querySelector('[data-chipcount]').textContent.trim()]));
+    check(`T10 [${prof.label}] chip counts All 6 / Chanderi 4 / Maheshwari 2`, JSON.stringify(counts) === JSON.stringify([['all', '6'], ['chanderi', '4'], ['maheshwari', '2']]), JSON.stringify(counts));
+    // filtering still works and prices stay aligned
+    await page.click('[data-filter="maheshwari"]');
+    await page.waitForTimeout(300);
+    const vis = await page.$$eval('#sarees article[data-weave]', els => els.filter(e => !e.hidden && e.getClientRects().length).length);
+    await page.click('[data-filter="all"]');
+    check(`T10 [${prof.label}] Maheshwari chip shows 2 cards`, vis === 2, String(vis));
+
+    if (!mobile || true) {
+      // peek-tag: fully hidden at rest
+      await page.evaluate(() => { window.scrollBy(0, 0); document.activeElement && document.activeElement.blur(); });
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(1000);
+      const rest = await page.evaluate(() => [...document.querySelectorAll('#sarees article[data-weave]')].map(c => {
+        const img = c.querySelector('img').getBoundingClientRect(), box = c.querySelector('.relative.overflow-hidden').getBoundingClientRect();
+        return [...c.querySelectorAll('.peek-tag, .peek-tag *')].map(t => {
+          const r = t.getBoundingClientRect(), cs = getComputedStyle(t);
+          const inter = Math.max(0, Math.min(r.right, box.right) - Math.max(r.left, box.left)) * Math.max(0, Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top));
+          return { hidden: cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0 || inter === 0, inter };
+        }).every(x => x.hidden);
+      }));
+      check(`T10 [${prof.label}] at rest the hover tag has no visible pixels (hidden or fully outside the photo box)`, rest.length === 6 && rest.every(Boolean), JSON.stringify(rest));
+      // pixel check: the top strip of every photo contains no paper-coloured sliver
+      const strip = await page.evaluate(() => { const img = document.querySelector('#sarees article img'); const r = img.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
+      if (!mobile) {
+        const sliver = await page.evaluate(() => { const c = document.querySelector('#sarees article[data-weave]'); const t = c.querySelector('.peek-card'); const b = c.querySelector('.relative.overflow-hidden').getBoundingClientRect(); const r = t.getBoundingClientRect(); return { cardBottom: r.bottom, boxTop: b.top }; });
+        check(`T10 [${prof.label}] hover tag sits entirely above the photo box when idle (bottom <= photo top)`, sliver.cardBottom <= sliver.boxTop + 0.5, JSON.stringify(sliver));
+      }
+    }
+    if (!mobile) {
+      // hover shows it
+      const card = page.locator('#sarees article[data-weave]').nth(1);
+      await card.scrollIntoViewIfNeeded();
+      const box = await card.locator('img').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(1100);
+      const hv = await page.evaluate(() => { const c = document.querySelectorAll('#sarees article[data-weave]')[1]; const r = c.querySelector('.peek-card').getBoundingClientRect(), b = c.querySelector('.relative.overflow-hidden').getBoundingClientRect(); return { vis: getComputedStyle(c.querySelector('.peek-tag')).visibility, inside: r.top >= b.top && r.bottom > b.top + 20 }; });
+      check(`T10 [${prof.label}] hover reveals the tag over the photo`, hv.vis === 'visible' && hv.inside, JSON.stringify(hv));
+      if (SHOTS && prof.label.startsWith('desktop')) { await page.screenshot({ path: SHOTS + '/sarees-hover-1440.png', clip: { x: 0, y: Math.max(0, box.y - 120), width: 1440, height: 720 } }); }
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(1000);
+      // keyboard focus shows it too, with a visible ring on the card
+      await page.evaluate(() => document.querySelectorAll('#sarees article a')[2].focus({ focusVisible: true }));
+      await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+      await page.waitForTimeout(1100);
+      const fk = await page.evaluate(() => { const c = document.querySelectorAll('#sarees article[data-weave]')[2]; const a = c.querySelector('a'); const r = c.querySelector('.peek-card').getBoundingClientRect(), b = c.querySelector('.relative.overflow-hidden').getBoundingClientRect(); const o = getComputedStyle(a, '::after');
+        return { focused: document.activeElement === a, vis: getComputedStyle(c.querySelector('.peek-tag')).visibility, inside: r.bottom > b.top + 20, ring: o.outlineStyle + ' ' + o.outlineWidth, w: c.getBoundingClientRect().width, aw: parseFloat(o.width) }; });
+      check(`T10 [${prof.label}] keyboard focus reveals the tag and draws the focus ring around the whole card`, fk.focused && fk.vis === 'visible' && fk.inside && /solid 2px/.test(fk.ring) && Math.abs(fk.aw - fk.w) <= 1, JSON.stringify(fk));
+      if (SHOTS && prof.label.startsWith('desktop')) { const b2 = await page.locator('#sarees article[data-weave]').nth(2).boundingBox(); await page.screenshot({ path: SHOTS + '/sarees-focus-1440.png', clip: { x: 0, y: Math.max(0, b2.y - 120), width: 1440, height: 720 } }); }
+    }
+    if (SHOTS && !prof.opts.reducedMotion) {
+      await page.evaluate(() => document.activeElement && document.activeElement.blur());
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(1000);
+      const sec = await page.evaluate(() => { const s = document.getElementById('sarees'); const r = s.getBoundingClientRect(); return { y: r.top + scrollY, h: r.height }; });
+      const pngTag = mobile ? 'sarees-390' : 'sarees-1440';
+      await page.screenshot({ path: `${SHOTS}/${pngTag}.png`, fullPage: true, clip: { x: 0, y: sec.y, width: prof.opts.viewport.width, height: sec.h } });
+    }
+    check(`T10 [${prof.label}] no page errors`, errs.length === 0, errs.join());
+    await ctx.close();
+  }
+}
+
 // ---- concept redirect ----
 {
   const ctx = await browser.newContext();

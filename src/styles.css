@@ -206,14 +206,16 @@ a:hover > .arrow-i, a:focus-visible > .arrow-i { transform: translateX(3px); }
 /* colour swatch: a tiny diamond in the saree's main colour, like a thread sample */
 .swatch { flex: none; width: 8px; height: 8px; transform: rotate(45deg); background: var(--sw); box-shadow: 0 0 0 1px rgb(42 34 27 / .15); }
 /* a paper tag peeks over the top of each photo and drops down, swinging, when you hover or focus the card */
-.peek-tag { position: absolute; z-index: 2; top: 0; right: 18px; display: none; transform-origin: 50% 0; transform: translateY(calc(-100% + 9px)); transition: transform .8s var(--ease-spring); pointer-events: none; }
+.peek-tag { position: absolute; z-index: 2; top: 0; right: 18px; display: none; transform-origin: 50% 0; transform: translateY(-100%); visibility: hidden; transition: transform .8s var(--ease-spring), visibility 0s .8s; pointer-events: none; }
 @media (hover: hover) { .peek-tag { display: block; } }
-.group:hover .peek-tag, .group:focus-within .peek-tag { transform: translateY(0) rotate(2.5deg); }
+.group:hover .peek-tag, .group:focus-within .peek-tag { transform: translateY(0) rotate(2.5deg); visibility: visible; transition-delay: 0s; }
 .peek-string { position: relative; z-index: 1; display: block; width: 1.5px; height: 22px; margin: 0 auto; background: var(--color-paper); box-shadow: 0 0 0 .5px rgb(42 34 27 / .3); }
 .peek-card { position: relative; display: block; width: 122px; margin-top: -8px; padding: 16px 10px 9px; background: var(--color-paper); border: 1px solid rgb(42 34 27 / .12); border-radius: 5px; box-shadow: 0 10px 22px -8px rgb(42 34 27 / .45); }
 .peek-card::before { content: ""; position: absolute; top: 4px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 9999px; border: 1px solid rgb(42 34 27 / .3); background: var(--color-sand); }
-/* the middle column sits lower on wide screens, so the grid reads like a hung display rather than a table */
-@media (min-width: 1024px) { .lift { margin-top: 3rem; } }
+/* the whole card is the link: the title's link stretches over the card, the focus ring is drawn on the card */
+.card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 1rem; }
+.card-link:focus-visible { outline: none; }
+.card-link:focus-visible::after { outline: 2px solid var(--color-clay); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .peek-tag { transition: none; } }
 
 /* ---- proof strip: one thread stitched through four knots ---- */
