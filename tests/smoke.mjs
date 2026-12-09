@@ -136,6 +136,7 @@ for (const prof of PROFILES) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.waitForTimeout(400);
     await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+    await page.addStyleTag({ content: '*,*::before,*::after{background-image:none!important}' });
     const axeRes = await page.evaluate(() => axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } }));
     const bad = axeRes.violations.flatMap(v => v.nodes.map(n => `${n.target.join(' ')} :: ${(n.any[0] || {}).message || ''}`.slice(0, 200)));
     check(`T5 [${prof.label}] axe color-contrast: 0 violations`, bad.length === 0, `${bad.length}: ${bad.slice(0, 6).join(' | ')}`);
@@ -163,11 +164,25 @@ for (const prof of PROFILES) {
         if (!ok.has(fs) && !seen.has(el)) { seen.add(el); out.push(`${fs}px ${el.tagName}.${String(el.className).slice(0, 30)} "${n.textContent.trim().slice(0, 20)}"`); }
       }
       const h1 = parseFloat(getComputedStyle(document.querySelector('h1')).fontSize);
-      return { out, h1 };
+      const px = e => parseFloat(getComputedStyle(e).fontSize);
+      const h2s = [...document.querySelectorAll('h2')].filter(e => e.getClientRects().length);
+      const cta = document.querySelector('#cta h2');
+      const h3s = [...document.querySelectorAll('h3')].filter(e => e.getClientRects().length);
+      return { out, h1, cta: px(cta), h2: h2s.filter(e => e !== cta).map(px), h3: h3s.map(px) };
     });
     const wantH1 = prof.opts.isMobile ? 36 : 60;
     check(`T5 [${prof.label}] every visible text size in {12,14,16,18,22,28,36,48,60}px, none < 12px`, sizes.out.length === 0, sizes.out.slice(0, 8).join(' | '));
     check(`T5 [${prof.label}] H1 is ${wantH1}px`, sizes.h1 === wantH1, String(sizes.h1));
+    const wantH2 = prof.opts.isMobile ? 28 : 36, wantCta = prof.opts.isMobile ? 36 : 48;
+    check(`T5 [${prof.label}] section H2s are ${wantH2}px, CTA H2 is ${wantCta}px`, sizes.h2.length >= 6 && sizes.h2.every(v => v === wantH2) && sizes.cta === wantCta, JSON.stringify({ h2: sizes.h2, cta: sizes.cta }));
+    check(`T5 [${prof.label}] every H3 is smaller than the H2s`, sizes.h3.length >= 3 && sizes.h3.every(v => v < wantH2), JSON.stringify(sizes.h3));
+    await page.evaluate(() => document.querySelector('#weaves [data-occ]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('#weaves [data-occ]');
+    await page.waitForTimeout(900);
+    const axePick = await page.evaluate(() => axe.run(document.getElementById('weaves'), { runOnly: { type: 'rule', values: ['color-contrast'] } }));
+    const badPick = axePick.violations.flatMap(v => v.nodes.map(n => `${n.target.join(' ')} :: ${(n.any[0] || {}).message || ''}`.slice(0, 200)));
+    check(`T5 [${prof.label}] axe color-contrast after picking an occasion (dimmed weave card): 0 violations`, badPick.length === 0, `${badPick.length}: ${badPick.slice(0, 4).join(' | ')}`);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     const fonts = await page.evaluate(async () => { await document.fonts.ready; return { f: document.fonts.check('400 20px Fraunces'), d: document.fonts.check('400 16px "DM Sans"'), t: document.fonts.check('400 20px "Tiro Devanagari Hindi"', 'भारत एक खोज') }; });
     check(`T5 [${prof.label}] document.fonts.check: Fraunces, DM Sans, Tiro`, fonts.f && fonts.d && fonts.t, JSON.stringify(fonts));
   }

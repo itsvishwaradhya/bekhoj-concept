@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @source "../index.html";
 @source "../assets/js";
 
@@ -188,10 +188,11 @@ details[open] .faq-a::before { animation: rail-in .7s var(--ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .stitch-view, .story-knot, .tally path { transition: none; } }
 
 /* ---- choose a weave ---- */
-.weave-card { position: relative; transition: transform .5s var(--ease-out), opacity .4s ease, box-shadow .4s ease, filter .4s ease; }
+.weave-card { position: relative; transition: transform .5s var(--ease-out), box-shadow .4s ease; }
+.weave-card img { transition: opacity .4s ease, filter .4s ease; }
 .pick-tag { position: absolute; z-index: 3; top: -12px; right: 24px; display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; background: var(--color-clay); color: #fff; font-size: 12px; font-weight: 500; padding: 5px 12px; opacity: 0; transform: translateY(6px) rotate(-3deg); transition: opacity .3s ease, transform .5s var(--ease-spring); pointer-events: none; }
 .pick-tag::before { content: ""; width: 5px; height: 5px; background: #fff; transform: rotate(45deg); }
-#weaves[data-pick="maheshwari"] [data-card="chanderi"], #weaves[data-pick="chanderi"] [data-card="maheshwari"] { opacity: .5; filter: saturate(.6); }
+#weaves[data-pick="maheshwari"] [data-card="chanderi"] img, #weaves[data-pick="chanderi"] [data-card="maheshwari"] img { opacity: .55; filter: saturate(.4); }
 #weaves[data-pick="maheshwari"] [data-card="maheshwari"], #weaves[data-pick="chanderi"] [data-card="chanderi"] { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--color-clay), 0 24px 48px -20px rgb(42 34 27 / .4); }
 #weaves[data-pick="maheshwari"] [data-card="maheshwari"] .pick-tag, #weaves[data-pick="chanderi"] [data-card="chanderi"] .pick-tag { opacity: 1; transform: translateY(0) rotate(-3deg); }
 /* spec rows draw their own hairlines, then the answers settle in */
@@ -213,7 +214,7 @@ a:hover > .arrow-i, a:focus-visible > .arrow-i { transform: translateX(3px); }
 .cloth-katan { --c: #9c2f4e; --weave: repeating-linear-gradient(90deg, rgb(0 0 0 / .1) 0 1px, transparent 1px 3px); --sheen: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / .42) 50%, transparent 62%); }
 .cloth-pattu { --c: #5c2a6d; --weave: repeating-linear-gradient(90deg, rgb(0 0 0 / .12) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 30% 20%, rgb(255 255 255 / .22), transparent 60%); --sheen: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / .3) 50%, transparent 60%); }
 .cloth-zari { --c: #efe3c8; --weave: repeating-linear-gradient(90deg, #c9a24a 0 1px, transparent 1px 7px, #b9bcc2 7px 8px, transparent 8px 14px), repeating-linear-gradient(0deg, rgb(255 255 255 / .5) 0 1px, transparent 1px 3px); --sheen: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / .8) 50%, transparent 62%); }
-@media (prefers-reduced-motion: reduce) { .weave-card, .pick-tag, .cloth, .cloth::before, .draw-rows > div::after, .draw-rows > div > dd { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .weave-card, .weave-card img, .pick-tag, .cloth, .cloth::before, .draw-rows > div::after, .draw-rows > div > dd { transition: none; } }
 
 /* ---- saree grid ---- */
 /* colour swatch: a tiny diamond in the saree's main colour, like a thread sample */
