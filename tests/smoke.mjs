@@ -523,9 +523,9 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } }, exitProbe);
       await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
       await introUp(page);
-      const sr = await page.evaluate(() => { const L = document.querySelector('.loom'); return L && { role: L.getAttribute('role'), label: L.getAttribute('aria-label'), inHidden: L.querySelector('.loom-in').getAttribute('aria-hidden'), marqueeInert: document.querySelector('.marquee').hasAttribute('inert') }; });
-      if (sr) check('T6 overlay is not a status region, art is aria-hidden, trust/marquee band is inert behind it',
-        sr.role === null && sr.label === null && sr.inHidden === 'true' && sr.marqueeInert, JSON.stringify(sr));
+      const sr = await page.evaluate(() => { const L = document.querySelector('.loom'); return L && { role: L.getAttribute('role'), label: L.getAttribute('aria-label'), inHidden: L.querySelector('.loom-in').getAttribute('aria-hidden'), trustInert: document.querySelector('.trust').hasAttribute('inert') }; });
+      if (sr) check('T6 overlay is not a status region, art is aria-hidden, trust bar is inert behind it',
+        sr.role === null && sr.label === null && sr.inHidden === 'true' && sr.trustInert, JSON.stringify(sr));
       await page.evaluate(() => { const b = document.querySelector('.loom-skip'); b.focus(); });   // the visually-hidden button is only reachable by focus; click it where it sits
       const pt = await page.evaluate(() => { const r = document.querySelector('.loom-skip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
       await page.mouse.click(pt.x, pt.y);
@@ -637,11 +637,10 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
   check('T7 cursor, tassel builder, wordmark sweep, heading wipe, image unroll and parallax code removed',
     !/cur-trail|cur-knot|has-cursor|data-cursor|tassel|clipPath|scale\(1\.12\)|wm-sweep|HIDE_H|HIDE_F/.test(js)
     && !/\.cur\b|\.cur-|has-cursor|cursor:\s*none|spin-slow|@keyframes (swing|sway|wm-sweep|stitch-run)|\.tassel/.test(css7));
-  // The marquee (.notice) is the one infinite animation left; T8 removes it and this exemption with it.
   const infiniteRules = [...css7.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)].map(m => m[1].trim());
   const infiniteInHtml = (html.match(/<style>[\s\S]*?<\/style>/g) || []).filter(m => /infinite/.test(m)).length;
-  check('T7 no animation with infinite iterations in source (only the .notice marquee until T8)',
-    infiniteRules.length === 1 && infiniteRules[0] === '.notice' && infiniteInHtml === 0, JSON.stringify({ infiniteRules, infiniteInHtml }));
+  check('T7 no animation with infinite iterations in source (marquee gone in T8)',
+    infiniteRules.length === 0 && infiniteInHtml === 0, JSON.stringify({ infiniteRules, infiniteInHtml }));
   check('T7 footer fringe is one static element: no #fringe id, no tassel spans in markup or script',
     (html.match(/class="fringe"/g) || []).length === 1 && !/id="fringe"/.test(html) && !/tassel/.test(html + js));
 
@@ -687,9 +686,8 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     const anims = await page.evaluate(() => document.getAnimations().map(a => ({
       inf: a.effect.getComputedTiming().iterations === Infinity, name: a.animationName || a.transitionProperty || 'waapi',
       target: a.effect.target && (a.effect.target.className || a.effect.target.tagName) + '' })));
-    // The delivery marquee (.notice) is the one infinite animation left; T8 removes it and this exclusion with it.
-    const infinite = anims.filter(a => a.inf && !/\bnotice\b/.test(a.target));
-    check(`T7 [${prof.label}] after scrolling top-bottom-top no animation has iterations === Infinity (marquee excepted until T8)`, infinite.length === 0, JSON.stringify(infinite));
+    const infinite = anims.filter(a => a.inf);
+    check(`T7 [${prof.label}] after scrolling top-bottom-top no animation has iterations === Infinity`, infinite.length === 0, JSON.stringify(infinite));
     if (reduced) {
       const n = await until7(page, () => document.getAnimations().length === 0, 2000);
       check(`T7 [${prof.label}] getAnimations().length === 0 after load and scroll`, n, JSON.stringify(anims));
@@ -815,6 +813,112 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     const st = await page.evaluate(() => { const w = document.getElementById('weaves'), p = w.getAttribute('data-pick'), a = w.querySelector(`[data-card="${p}"]`);
       const b = [...w.querySelectorAll('.weave-card')].find(c => c !== a); return { p, ty: new DOMMatrix(getComputedStyle(a).transform).m42, ring: getComputedStyle(a).boxShadow.slice(0, 40), dim: getComputedStyle(b.querySelector('img')).opacity }; });
     check(`T7 [${prof.label}] motion on: picking an occasion lifts and rings the picked weave card and dims the other`, changed, JSON.stringify(st));
+    await ctx.close();
+  }
+}
+
+// ---- T8: static trust bar, skip link, condensing sticky header, mobile Shop link, menu focus ----
+{
+  const css8 = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8') + fs.readFileSync(path.join(ROOT, 'assets/css/styles.css'), 'utf8');
+  const js8 = fs.readFileSync(path.join(ROOT, 'assets/js/main.js'), 'utf8');
+  check('T8 marquee, notice animation and zari-dot gone from markup and CSS; no hide-on-scroll code',
+    !/marquee|\bnotice\b|zari-dot|class="msg"/.test(html + css8) && !/translateY\(-100%\)/.test(js8));
+  const until8 = (page, fn, ms = 3000, arg = null) => page.waitForFunction(fn, arg, { timeout: ms, polling: 25 }).then(() => true, () => false);
+  const SHOP = 'https://www.bekhoj.com/collections/madhya-pradesh';
+  for (const prof of PROFILES) {
+    const mobile = prof.opts.isMobile, reduced = prof.opts.reducedMotion === 'reduce';
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until8(page, () => !document.querySelector('.loom'), 5000);
+    // trust bar
+    const tb = await page.evaluate(() => { const t = document.querySelectorAll('.trust'), e = t[0];
+      return { n: t.length, hiddenInside: e.querySelectorAll('[aria-hidden]').length, text: e.innerText.replace(/\s+/g, ' ').trim(),
+        sw: e.scrollWidth, cw: e.clientWidth, dupes: document.body.innerText.split('Tax and shipping included').length - 1 }; });
+    if (mobile) check(`T8 [${prof.label}] trust bar once, no aria-hidden copies, one complete fact, scrollWidth <= clientWidth`,
+      tb.n === 1 && tb.hiddenInside === 0 && tb.text === 'Tax and shipping included' && tb.sw <= tb.cw, JSON.stringify(tb));
+    else check(`T8 [${prof.label}] trust bar once, no aria-hidden copies, desktop text exact`,
+      tb.n === 1 && tb.hiddenInside === 0 && tb.text === 'Tax and shipping included · Ships in 2 to 3 business days · Handwoven in Madhya Pradesh' && tb.sw <= tb.cw, JSON.stringify(tb));
+    // skip link
+    const pre = await page.evaluate(() => { const a = document.querySelector('.skip-link'), r = a.getBoundingClientRect();
+      return { first: document.body.querySelector('a, button, [tabindex]') === a, w: r.width, h: r.height, text: a.textContent.trim(), href: a.getAttribute('href') }; });
+    await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await page.keyboard.press('Tab');
+    const sk = await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(), h = document.getElementById('nav');
+      return { cls: a.className, text: a.textContent.trim(), w: r.width, h: r.height, top: r.top, left: r.left, vis: getComputedStyle(a).clipPath,
+        zSkip: +getComputedStyle(a).zIndex, zNav: +getComputedStyle(h).zIndex, onTop: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === a }; });
+    check(`T8 [${prof.label}] skip link is first in DOM, tiny/clipped until focused, then visible above the header`,
+      pre.first && pre.w <= 1 && pre.h <= 1 && pre.text === 'Skip to content' && pre.href === '#main'
+      && sk.cls === 'skip-link' && sk.w > 80 && sk.h > 20 && sk.top >= 0 && sk.left >= 0 && sk.vis === 'none' && sk.zSkip > sk.zNav && sk.onTop, JSON.stringify({ pre, sk }));
+    await page.keyboard.press('Enter');
+    const afterSkip = await until8(page, () => document.activeElement === document.getElementById('main'), 2000);
+    check(`T8 [${prof.label}] Enter on the skip link focuses <main id="main" tabindex="-1">`,
+      afterSkip && await page.evaluate(() => document.getElementById('main').tagName === 'MAIN' && document.getElementById('main').getAttribute('tabindex') === '-1'));
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await until8(page, () => scrollY === 0, 4000);
+    // header at top, condensed after the hero, no layout shift
+    const readNav = () => page.evaluate(() => { const h = document.getElementById('nav'), l = h.querySelector('img');
+      return { h: h.getBoundingClientRect().height, logo: l.getBoundingClientRect().height, tf: getComputedStyle(h).transform, top: h.getBoundingClientRect().top,
+        saree: document.getElementById('sarees').getBoundingClientRect().top + scrollY, hero: document.getElementById('hero').getBoundingClientRect().top + scrollY }; });
+    await until8(page, () => Math.abs(document.getElementById('nav').getBoundingClientRect().height - 64) <= 1, 2500);
+    const top = await readNav();
+    check(`T8 [${prof.label}] at top the header is 64px with a 40px logo`, Math.abs(top.h - 64) <= 2 && Math.abs(top.logo - 40) <= 1, JSON.stringify(top));
+    await page.evaluate(() => window.scrollTo({ top: 2000, behavior: 'instant' }));
+    const cond = await until8(page, () => { const h = document.getElementById('nav'); return Math.abs(h.getBoundingClientRect().height - 52) <= 1 && Math.abs(h.querySelector('img').getBoundingClientRect().height - 32) <= 1; }, 3000);
+    const low = await readNav();
+    check(`T8 [${prof.label}] after 2000px scroll the header is visible (transform none), pinned at top, 52px with a 32px logo`,
+      cond && (low.tf === 'none' || low.tf === 'matrix(1, 0, 0, 1, 0, 0)') && Math.abs(low.top) <= 1 && Math.abs(low.h - 52) <= 2 && Math.abs(low.logo - 32) <= 1, JSON.stringify(low));
+    check(`T8 [${prof.label}] condensing causes no layout shift (section positions identical top vs condensed)`,
+      Math.abs(low.saree - top.saree) <= 1 && Math.abs(low.hero - top.hero) <= 1, JSON.stringify({ top, low }));
+    await page.evaluate(() => window.scrollTo({ top: 2400, behavior: 'instant' })); await page.waitForTimeout(150);
+    await page.evaluate(() => window.scrollTo({ top: 2300, behavior: 'instant' })); await page.waitForTimeout(250);
+    check(`T8 [${prof.label}] header stays visible when scrolling up and down`, (await readNav()).top >= -1 && (await readNav()).top <= 1);
+    // shop link
+    const shop = await page.evaluate(() => { const a = document.querySelector('#nav > div a[href^="https://www.bekhoj.com/collections"]'), r = a.getBoundingClientRect();
+      const vis = [...a.querySelectorAll('span')].filter(x => x.getClientRects().length).map(x => x.textContent).join('');
+      return { href: a.href, w: r.width, h: r.height, text: a.innerText.trim(), vis, inView: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth }; });
+    check(`T8 [${prof.label}] header Shop link visible, labelled, >= 44x44, to the Madhya Pradesh collection`,
+      shop.href === SHOP && shop.w >= 44 && shop.h >= 44 && shop.inView && shop.text === (mobile ? 'Shop' : 'Shop all sarees'), JSON.stringify(shop));
+    // scroll-spy
+    await page.evaluate(() => { const e = document.getElementById('weaves'); window.scrollTo({ top: e.getBoundingClientRect().top + scrollY, behavior: 'instant' }); });
+    const spyOk = !mobile && await until8(page, () => document.querySelector('#nav nav a[href="#weaves"]').getAttribute('aria-current') === 'true', 2500);
+    if (!mobile) check(`T8 [${prof.label}] scroll-spy sets aria-current="true" on the current section link`, spyOk && await page.evaluate(() => document.querySelectorAll('#nav nav [aria-current]').length === 1));
+    // back to top: no "#" left in the URL
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await page.waitForTimeout(200);
+    await page.locator('footer a[href="#"]').first().click();
+    const atTop = await until8(page, () => scrollY === 0, 4000);
+    check(`T8 [${prof.label}] footer back-to-top scrolls to 0 and leaves no # in the URL`, atTop && !/#/.test(page.url()), page.url());
+    // mobile menu
+    if (mobile) {
+      const st = () => page.evaluate(() => ({ exp: document.getElementById('menuBtn').getAttribute('aria-expanded'), ae: document.activeElement.id || document.activeElement.className || document.activeElement.tagName,
+        inNav: document.getElementById('nav').contains(document.activeElement), hidden: document.getElementById('menu').classList.contains('hidden') }));
+      await page.locator('#menuBtn').tap();
+      const o = await st();
+      const firstFocused = await page.evaluate(() => document.activeElement === document.querySelector('#menu a'));
+      check(`T8 [${prof.label}] opening the menu sets aria-expanded and focuses the first link`, o.exp === 'true' && !o.hidden && firstFocused, JSON.stringify(o));
+      const seen = new Set(); let allIn = true, wrapped = false;
+      for (let i = 0; i < 14; i++) { await page.keyboard.press('Tab'); const x = await st(); allIn = allIn && x.inNav; const id = await page.evaluate(() => [...document.querySelectorAll('#nav a, #nav button')].indexOf(document.activeElement)); if (seen.has(id)) wrapped = true; seen.add(id); }
+      await page.keyboard.press('Shift+Tab'); const back = await st();
+      check(`T8 [${prof.label}] Tab cycles inside the open menu (never leaves the header, wraps around)`, allIn && wrapped && back.inNav, JSON.stringify({ allIn, wrapped, back }));
+      await page.keyboard.press('Escape');
+      const c = await st();
+      check(`T8 [${prof.label}] Escape closes the menu, aria-expanded false, focus back on #menuBtn`, c.exp === 'false' && c.hidden && c.ae === 'menuBtn', JSON.stringify(c));
+      await page.locator('#menuBtn').tap(); await page.locator('#menuBtn').focus();
+      await page.keyboard.press('Escape');
+      const c2 = await st();
+      check(`T8 [${prof.label}] Escape also works with focus on the menu button`, c2.exp === 'false' && c2.hidden && c2.ae === 'menuBtn', JSON.stringify(c2));
+      // closed: the trap is released
+      await page.locator('#menuBtn').focus();
+      await page.keyboard.press('Tab');
+      const rel = await st();
+      check(`T8 [${prof.label}] focus trap released after closing (Tab leaves the header)`, !rel.inNav, JSON.stringify(rel));
+    }
+    check(`T8 [${prof.label}] no page errors`, errs.length === 0, errs.join());
     await ctx.close();
   }
 }

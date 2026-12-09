@@ -42,39 +42,62 @@
     if (io) io.unobserve(el);
   }
 
-  // Mobile menu (closes when a link inside it is chosen)
+  // Mobile menu: opening moves focus to the first link; Escape (from anywhere in the header) or choosing a link closes it
+  // and hands focus back to the button; Tab cycles inside the header while it is open.
   var btn = document.getElementById('menuBtn'), menu = document.getElementById('menu');
-  var setMenu = function (open) {
+  var nav = document.getElementById('nav');
+  var menuIsOpen = function () { return btn.getAttribute('aria-expanded') === 'true'; };
+  var setMenu = function (open, returnFocus) {
     menu.classList.toggle('hidden', !open);
     btn.setAttribute('aria-expanded', open);
-    if (open && M && !reduce) {
-      M.animate(menu, { opacity: [0, 1], transform: ['translateY(-4px)', 'none'] }, { duration: 0.2, ease: ease });
-      M.animate(menu.querySelectorAll('.mlink'), { opacity: [0, 1], transform: ['translateX(-12px)', 'none'] }, { duration: 0.4, delay: M.stagger(0.06), ease: ease });
-    }
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    if (open) {
+      var first = menu.querySelector('a');
+      if (first) first.focus();
+      if (M && !reduce) {
+        M.animate(menu, { opacity: [0, 1], transform: ['translateY(-4px)', 'none'] }, { duration: 0.2, ease: ease });
+        M.animate(menu.querySelectorAll('.mlink'), { opacity: [0, 1], transform: ['translateX(-12px)', 'none'] }, { duration: 0.4, delay: M.stagger(0.06), ease: ease });
+      }
+    } else if (returnFocus) btn.focus();
   };
-  btn.addEventListener('click', function () { setMenu(menu.classList.contains('hidden')); });
-  menu.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  btn.addEventListener('click', function () { setMenu(!menuIsOpen(), false); });
+  // Close the menu if the layout widens past the mobile breakpoint while it is open (e.g. a tablet rotating)
+  var wide = window.matchMedia('(min-width: 48rem)');
+  var onWide = function () { if (wide.matches && menuIsOpen()) setMenu(false, false); };
+  if (wide.addEventListener) wide.addEventListener('change', onWide); else if (wide.addListener) wide.addListener(onWide);
+  menu.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false, false); });
+  document.addEventListener('keydown', function (e) {
+    if (!menuIsOpen()) return;
+    if (!btn.getClientRects().length) { setMenu(false, false); return; }
+    if (e.key === 'Escape') { e.preventDefault(); setMenu(false, true); return; }
+    if (e.key !== 'Tab') return;
+    var items = Array.prototype.filter.call(nav.querySelectorAll('a[href], button'), function (n) { return n.getClientRects().length > 0; });
+    if (!items.length) return;
+    var firstEl = items[0], lastEl = items[items.length - 1], cur = document.activeElement;
+    if (!nav.contains(cur)) { e.preventDefault(); (e.shiftKey ? lastEl : firstEl).focus(); }
+    else if (e.shiftKey && cur === firstEl) { e.preventDefault(); lastEl.focus(); }
+    else if (!e.shiftKey && cur === lastEl) { e.preventDefault(); firstEl.focus(); }
+  });
 
-  // Nav: hairline once you scroll; slides away on scroll down, returns on scroll up
-  var nav = document.getElementById('nav');
-  var lastY = window.scrollY, ticking = false;
-  var onScroll = function () {
-    var y = Math.max(window.scrollY, 0), delta = y - lastY;
-    nav.classList.toggle('border-ink/10', y > 8);
-    var menuOpen = btn.getAttribute('aria-expanded') === 'true';
-    if (y <= nav.offsetHeight || menuOpen || delta < -4) {
-      nav.style.transform = '';
-    } else if (delta > 4) {
-      nav.style.transform = 'translateY(-100%)';
-    }
-    if (Math.abs(delta) > 4) lastY = y;
-    ticking = false;
-  };
-  onScroll();
-  window.addEventListener('scroll', function () {
-    if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
-  }, { passive: true });
-  nav.addEventListener('focusin', function () { nav.style.transform = ''; });
+  // Sticky header: stays put. It condenses (64 to 52px, logo 40 to 32px) once the hero has scrolled out of view;
+  // its footprint in the page never changes (see #nav in the stylesheet), so nothing moves when it does.
+  var heroEl = document.getElementById('hero');
+  if (heroEl && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      nav.classList.toggle('is-condensed', !entries[entries.length - 1].isIntersecting);
+    }).observe(heroEl);
+  }
+
+  // Back to top: scroll up without leaving "/#" in the address bar
+  document.querySelectorAll('a[href="#"]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      history.replaceState(null, '', location.pathname + location.search);
+      var main = document.getElementById('main');
+      if (main) main.focus({ preventScroll: true });
+    });
+  });
 
   // Saree filter by weave
   var chips = document.querySelectorAll('[data-filter]');
@@ -165,7 +188,7 @@
     var line = window.innerHeight * 0.35, cur = -1;
     spyEls.forEach(function (el, i) { if (el && el.getBoundingClientRect().top <= line) cur = i; });
     spyLinks.forEach(function (a, i) {
-      if (i === cur) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+      if (i === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
     });
   };
   spyUpdate();

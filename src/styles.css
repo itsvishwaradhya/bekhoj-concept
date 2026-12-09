@@ -46,12 +46,6 @@ body { font-family: var(--font-sans); background: var(--color-paper); color: var
 .num { font-variant-numeric: tabular-nums; }
 /* signature: a thin double rule, like the border stripe of a saree */
 .zari { display: block; width: 48px; height: 8px; border-top: 1px solid var(--color-clay); border-bottom: 2px solid var(--color-clay); }
-/* delivery notice marquee: slow, pauses on hover, static for reduced motion */
-.notice { animation: notice 40s linear infinite; }
-.notice:hover { animation-play-state: paused; }
-@keyframes notice { to { transform: translateX(-50%); } }
-.zari-dot { width: 4px; height: 4px; border-radius: 9999px; background: var(--color-clay); flex: none; }
-@media (prefers-reduced-motion: reduce) { .notice { animation: none; } }
 details > summary { list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
 details[open] .plus { transform: rotate(45deg); }
@@ -84,14 +78,18 @@ body {
 .rv { opacity: 0; transform: translateY(12px); }
 .zari-wait { transform: scaleX(0); transform-origin: left center; }
 
-/* ---- marquee and navbar ---- */
-/* the notice bar has a running stitch along its lower edge, and its ends fade out like thread leaving the needle */
-.marquee { position: relative; }
-.marquee::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background-image: repeating-linear-gradient(90deg, var(--color-clay) 0 7px, transparent 7px 11px); background-size: 11px 2px; opacity: .9; }
-.notice-wrap { -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
-.marquee .zari-dot { width: 5px; height: 5px; border-radius: 0; transform: rotate(45deg); }
-.msg { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
-.msg svg { color: #e59a82; flex: none; }
+/* ---- navbar ---- */
+/* the bar is 64px at the top and 52px once the hero has scrolled away. Its margin gives the 12px back, so the space it
+   takes in the page is always 52px and nothing below it moves when it condenses */
+#nav { height: 64px; margin-bottom: -12px; transition: height .25s var(--ease-out), margin-bottom .25s var(--ease-out), border-color .25s; }
+#nav.is-condensed { height: 52px; margin-bottom: 0; border-bottom-color: var(--color-line); }
+.nav-logo { height: 40px; transition: height .25s var(--ease-out); }
+#nav.is-condensed .nav-logo { height: 32px; }
+@media (prefers-reduced-motion: reduce) { #nav, .nav-logo { transition: none; } }
+/* skip link: hidden until focused, then sits above the header */
+.skip-link { position: fixed; left: 12px; top: 12px; z-index: 10000; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; border-radius: 10px; background: var(--color-ink); color: var(--color-paper); font-weight: 500; font-size: 14px; line-height: 1; }
+.skip-link:focus, .skip-link:focus-visible { clip-path: none; width: auto; height: auto; padding: 14px 20px; outline: 2px solid var(--color-clay-light); outline-offset: 2px; }
+main:focus { outline: none; }
 /* page-progress thread: a stitch lays itself along the top of the screen as you read, with a shuttle at its tip */
 #tbFill { display: block; height: 100%; width: 0; background-image: repeating-linear-gradient(90deg, var(--color-clay) 0 7px, transparent 7px 10px); }
 .tb-shuttle { position: absolute; top: -2.5px; left: 0; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: var(--color-clay); box-shadow: 0 0 0 1.5px var(--color-paper); opacity: 0; transition: opacity .2s; }
@@ -99,8 +97,8 @@ body {
 .nlink { position: relative; padding: 6px 0; transition: color .2s; }
 .nlink::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background-image: repeating-linear-gradient(90deg, var(--color-clay) 0 6px, transparent 6px 9px); transform: scaleX(0); transform-origin: left center; transition: transform .35s var(--ease-out); }
 .nlink:hover { color: var(--color-ink); }
-.nlink:hover::after, .nlink[aria-current="location"]::after { transform: scaleX(1); }
-.nlink[aria-current="location"] { color: var(--color-ink); }
+.nlink:hover::after, .nlink[aria-current="true"]::after { transform: scaleX(1); }
+.nlink[aria-current="true"] { color: var(--color-ink); }
 /* clay buttons catch the light: a sheen of zari crosses them on hover */
 .btn-sheen { position: relative; overflow: hidden; isolation: isolate; }
 .btn-sheen::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / .28) 50%, transparent 70%); transform: translateX(-120%); transition: transform .8s var(--ease-out); }
@@ -112,7 +110,7 @@ body {
 #menuBtn[aria-expanded="true"] .b2 { opacity: 0; transform: scaleX(0); }
 .mlink { display: flex; align-items: baseline; gap: 1rem; padding: .9rem 0; border-bottom: 1px dashed rgb(42 34 27 / .2); font-family: var(--font-display); font-size: 1.75rem; letter-spacing: -.01em; }
 .mnum { width: 1.5rem; flex: none; font-family: var(--font-sans); font-size: .75rem; color: var(--color-clay); letter-spacing: .1em; }
-@media (prefers-reduced-motion: reduce) { .marquee::after, .burger path, .nlink::after, .btn-sheen::after { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .burger path, .nlink::after, .btn-sheen::after { animation: none; transition: none; } }
 
 /* ---- collaborations ---- */
 .collab-tag { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 15rem; border: 1px solid rgb(42 34 27 / .1); }

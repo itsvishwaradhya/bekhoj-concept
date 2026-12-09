@@ -91,10 +91,9 @@
   .loom-skip:focus-visible { clip-path: none; width: auto; height: auto; padding: 12px 18px; border-width: 1px; outline: 2px solid var(--clay); outline-offset: 2px; }
   /* hero entrance: hidden by a class on <html> while the loom covers it, then one CSS keyframe (fill backwards, so no inline opacity can flash back) */
   html.hero-wait [data-hero] { opacity: 0; }
-  html.hero-go [data-hero] { animation: hero-in .5s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(.1s + var(--hi, 0) * .07s); }
+  html.hero-go [data-hero] { animation: hero-in .5s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(.05s + var(--hi, 0) * .07s); }
   figure[data-hero] .tag { rotate: -2deg; }
   html.hero-go figure[data-hero] .tag { animation: hero-tag .6s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: .55s; }
-  main:focus { outline: none; }
   @keyframes hero-in { from { opacity: 0; transform: translateY(12px); } }
   @keyframes hero-tag { from { opacity: 0; transform: translateY(16px); rotate: -3deg; } }
   @keyframes loom-draw { to { stroke-dashoffset: 0; } }
@@ -105,6 +104,7 @@
 </head>
 
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 
 <!-- loom intro: warp threads drop, the shuttle carries each weft row across, over and under, then the cloth rolls up.
      Built here, before the heavy image script parses, so it covers the load. Skipped for reduced motion, shown once per session, any input skips it.
@@ -147,7 +147,7 @@
   // the page behind the overlay is inert so focus and screen readers cannot reach it; the skip button is the only stop
   var behind = [];
   function setInert(on) {
-    if (on) behind = Array.prototype.slice.call(document.querySelectorAll('main, header, footer, .marquee'));
+    if (on) behind = Array.prototype.slice.call(document.querySelectorAll('.skip-link, main, header, footer, .trust'));
     behind.forEach(function (n) { if (on) n.setAttribute('inert', ''); else n.removeAttribute('inert'); });
   }
   setInert(true);
@@ -196,47 +196,16 @@
 <!-- reading-progress thread: lays itself along the top of the screen as you scroll -->
 <div class="pointer-events-none fixed left-0 right-0 top-0 z-50 h-[3px]" aria-hidden="true"><span id="tbFill"></span><span id="tbShuttle" class="tb-shuttle"></span></div>
 
-<!-- ============ Delivery notice (marquee): a running stitch runs under it, and it pauses when you hover ============ -->
-<div class="marquee bg-ink text-sm text-paper/80 overflow-hidden pb-[2px]" role="region" aria-label="Delivery information">
-  <div class="notice-wrap overflow-hidden">
-  <div class="notice flex w-max items-center py-2">
-    <div class="flex shrink-0 items-center gap-12 pr-12">
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>Tax and shipping included in every price</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>Ships in 2 to 3 business days</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>Delivered in 7 to 8 days</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8l4 4-4 4-4-4z"/></svg>Handwoven in Madhya Pradesh</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg>DPIIT-recognised startup</span><span class="zari-dot"></span>
-    </div>
-    <div class="flex shrink-0 items-center gap-12 pr-12" aria-hidden="true">
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>Tax and shipping included in every price</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>Ships in 2 to 3 business days</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>Delivered in 7 to 8 days</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8l4 4-4 4-4-4z"/></svg>Handwoven in Madhya Pradesh</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg>DPIIT-recognised startup</span><span class="zari-dot"></span>
-    </div>
-    <div class="flex shrink-0 items-center gap-12 pr-12" aria-hidden="true">
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>Tax and shipping included in every price</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>Ships in 2 to 3 business days</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>Delivered in 7 to 8 days</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8l4 4-4 4-4-4z"/></svg>Handwoven in Madhya Pradesh</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg>DPIIT-recognised startup</span><span class="zari-dot"></span>
-    </div>
-    <div class="flex shrink-0 items-center gap-12 pr-12" aria-hidden="true">
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>Tax and shipping included in every price</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>Ships in 2 to 3 business days</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>Delivered in 7 to 8 days</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8l4 4-4 4-4-4z"/></svg>Handwoven in Madhya Pradesh</span><span class="zari-dot"></span>
-      <span class="msg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg>DPIIT-recognised startup</span><span class="zari-dot"></span>
-    </div>
-  </div>
-  </div>
+<!-- ============ Trust bar: three plain facts, static. On a phone it shows the first one in full ============ -->
+<div class="trust bg-ink text-sm text-paper">
+  <p class="mx-auto max-w-6xl px-6 py-2 text-center"><span>Tax and shipping included</span><span class="hidden md:inline"> &middot; </span><span class="hidden md:inline">Ships in 2 to 3 business days</span><span class="hidden md:inline"> &middot; </span><span class="hidden md:inline">Handwoven in Madhya Pradesh</span></p>
 </div>
 
-<!-- ============ Navigation (slides away on scroll down, returns on scroll up) ============ -->
-<header id="nav" class="sticky top-0 z-40 bg-paper/95 backdrop-blur border-b border-transparent transition-[color,background-color,border-color,transform] duration-300 ease-out will-change-transform">
-  <div class="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
+<!-- ============ Navigation (sticky; condenses from 64 to 52px once the hero has scrolled away) ============ -->
+<header id="nav" class="sticky top-0 z-40 bg-paper/95 backdrop-blur border-b border-transparent">
+  <div class="mx-auto max-w-6xl px-6 h-full flex items-center justify-between">
     <a href="https://www.bekhoj.com" aria-label="BEKHOJ INDIA home">
-      <img src="assets/img/logo.svg" width="78" height="49" alt="BEKHOJ INDIA" class="h-10 w-auto">
+      <img src="assets/img/logo.svg" width="78" height="49" alt="BEKHOJ INDIA" class="nav-logo w-auto">
     </a>
     <nav class="hidden md:flex items-center gap-8 text-base text-ink-2" aria-label="Main">
       <a class="nlink" href="#sarees">Sarees</a>
@@ -245,28 +214,28 @@
       <a class="nlink" href="#help">Ordering and returns</a>
     </nav>
     <div class="flex items-center gap-4">
-      <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="btn-sheen hidden sm:inline-flex rounded-[10px] bg-clay px-5 py-3 text-sm font-medium text-white hover:bg-clay/90 active:scale-[0.98] transition-[background-color,transform] duration-200">Shop sarees</a>
-      <button id="menuBtn" class="md:hidden p-2 -mr-2" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="btn-sheen inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] bg-clay px-4 sm:px-5 text-sm font-medium text-white hover:bg-clay/90 active:scale-[0.98] transition-[background-color,transform] duration-200"><span class="sm:hidden">Shop</span><span class="hidden sm:inline">Shop all sarees</span></a>
+      <button id="menuBtn" class="md:hidden flex h-11 w-11 items-center justify-center -mr-2" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
         <svg class="burger" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path class="b1" d="M4 7h16"/><path class="b2" d="M4 12h16"/><path class="b3" d="M4 17h16"/></svg>
       </button>
     </div>
   </div>
-  <div id="menu" class="md:hidden hidden border-t border-line bg-paper">
+  <div id="menu" class="md:hidden hidden absolute left-0 right-0 top-full max-h-[calc(100dvh-104px)] overflow-y-auto border-t border-line border-b bg-paper">
     <div class="px-6 pt-2 pb-6">
       <a class="mlink" href="#sarees"><span class="mnum">01</span>Sarees</a>
       <a class="mlink" href="#weaves"><span class="mnum">02</span>Choose a weave</a>
       <a class="mlink" href="#story"><span class="mnum">03</span>Our story</a>
       <a class="mlink" href="#help"><span class="mnum">04</span>Ordering and returns</a>
-      <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="btn-sheen mt-6 flex justify-center rounded-[10px] bg-clay px-5 py-3 font-medium text-white">Shop sarees</a>
+      <a href="https://www.bekhoj.com/collections/madhya-pradesh" class="btn-sheen mt-6 flex justify-center rounded-[10px] bg-clay px-5 py-3 font-medium text-white">Shop all sarees</a>
       <p class="mt-4 text-center text-sm text-ink-3">Tax and shipping included. Ships in 2 to 3 business days.</p>
     </div>
   </div>
 </header>
 
-<main tabindex="-1">
+<main id="main" tabindex="-1">
 
 <!-- ============ 1. Hero: what it is, where it is from, what it costs ============ -->
-<section>
+<section id="hero">
   <div class="mx-auto max-w-6xl px-6 pt-10 pb-16 md:pt-16 md:pb-24 grid md:grid-cols-12 gap-12 md:gap-10 items-center">
     <div class="md:col-span-6">
       <p data-hero class="flex items-center gap-3 text-sm text-ink-3">
