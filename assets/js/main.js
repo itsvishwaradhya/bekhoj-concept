@@ -22,59 +22,12 @@
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var M = window.Motion;
   var ease = [0.22, 1, 0.36, 1];   // one easing curve for the whole page
-
-  // Cursor: a clay knot at the pointer with a running stitch trailing behind it, like thread behind a needle.
-  // It opens into a ring over anything clickable, shows a label where one is set (data-cursor), and steps aside
-  // over text fields and the hero loupe. Mouse and trackpad only; touch, pens and reduced motion keep the system cursor.
-  if (!reduce && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    var NS = 'http://www.w3.org/2000/svg';
-    var cur = document.createElement('div');
-    cur.className = 'cur is-hidden'; cur.setAttribute('aria-hidden', 'true');
-    cur.innerHTML = '<span class="cur-knot"></span><span class="cur-label"></span>';
-    var trailSvg = document.createElementNS(NS, 'svg'), trailPath = document.createElementNS(NS, 'path');
-    trailSvg.setAttribute('class', 'cur-trail is-hidden'); trailSvg.setAttribute('aria-hidden', 'true');
-    trailSvg.appendChild(trailPath);
-    document.body.append(trailSvg, cur);
-    document.documentElement.classList.add('has-cursor');
-    var curLabel = cur.querySelector('.cur-label');
-    document.querySelectorAll('#sarees article > a').forEach(function (a) { a.setAttribute('data-cursor', 'View saree'); });
-    var tagCardEl = document.getElementById('tagCard');
-    if (tagCardEl) tagCardEl.setAttribute('data-cursor', 'Lay the thread');
-
-    var mx = 0, my = 0, pts = [], TRAIL = 18, looping = false;
-    var drawCursor = function () {
-      pts.unshift([mx, my]);
-      if (pts.length > TRAIL) pts.length = TRAIL;
-      cur.style.transform = 'translate3d(' + mx + 'px,' + my + 'px,0)';
-      var d = 'M' + Math.round(pts[0][0]) + ' ' + Math.round(pts[0][1]);
-      for (var i = 1; i < pts.length - 1; i++) {   // smooth the thread through the midpoints
-        d += 'Q' + Math.round(pts[i][0]) + ' ' + Math.round(pts[i][1]) + ' ' + Math.round((pts[i][0] + pts[i + 1][0]) / 2) + ' ' + Math.round((pts[i][1] + pts[i + 1][1]) / 2);
-      }
-      trailPath.setAttribute('d', d);
-      var tail = pts[pts.length - 1];
-      if (pts.length === TRAIL && Math.abs(tail[0] - mx) + Math.abs(tail[1] - my) < 0.5) { looping = false; return; }   // thread has caught up: rest
-      requestAnimationFrame(drawCursor);
-    };
-    var showCursor = function (on) { cur.classList.toggle('is-hidden', !on); trailSvg.classList.toggle('is-hidden', !on); };
-    document.addEventListener('mousemove', function (e) {
-      if (!pts.length) { mx = e.clientX; my = e.clientY; pts = [[mx, my]]; }   // re-entering: start the thread where the pointer is
-      mx = e.clientX; my = e.clientY;
-      showCursor(true);
-      if (!looping) { looping = true; requestAnimationFrame(drawCursor); }
-    }, { passive: true });
-    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) { showCursor(false); pts = []; } });
-    document.addEventListener('mousedown', function () { cur.classList.add('is-down'); });
-    document.addEventListener('mouseup', function () { cur.classList.remove('is-down'); });
-    document.addEventListener('mouseover', function (e) {
-      var el = e.target;
-      var off = el.closest('.hero-photo, input, textarea, select');
-      var lab = !off && el.closest('[data-cursor]');
-      var link = !off && !lab && el.closest('a, button, summary, label, [role="button"]');
-      cur.classList.toggle('is-off', !!off); trailSvg.classList.toggle('is-off', !!off);
-      cur.classList.toggle('has-label', !!lab);
-      cur.classList.toggle('is-link', !!link);
-      if (lab) curLabel.textContent = lab.getAttribute('data-cursor');
-    });
+  var EASE_CSS = 'cubic-bezier(.22,1,.36,1)';
+  // The one entrance: a short fade-up. Plain Web Animations (no fill, no inline styles left behind), so the
+  // stylesheet keeps control of the element afterwards (the weave cards' picked/unpicked states depend on it).
+  function fadeUp(el, rise, delay, ms) {
+    el.animate({ opacity: [0, 1] }, { duration: Math.min(ms, 160), delay: delay, easing: EASE_CSS, fill: 'backwards' });
+    el.animate({ transform: ['translateY(' + rise + 'px)', 'none'] }, { duration: ms, delay: delay, easing: EASE_CSS, fill: 'backwards' });
   }
 
   // Mobile menu (closes when a link inside it is chosen)
@@ -121,10 +74,7 @@
       cards.forEach(function (card) {
         var show = f === 'all' || card.getAttribute('data-weave') === f;
         card.hidden = !show;
-        if (show && M && !reduce) {
-          card.style.opacity = ''; card.style.transform = '';
-          M.animate(card, { opacity: [0, 1], transform: ['translateY(8px)', 'none'] }, { duration: 0.3, ease: ease });
-        }
+        if (show && !reduce && card.animate) fadeUp(card, 8, 0, 300);
       });
     });
   });
@@ -230,23 +180,7 @@
     hp.addEventListener('pointerleave', function () { hp.classList.remove('is-looking'); });
   }
 
-  // Footer: tassels of the pallu (built once, each sways a beat after its neighbour)
-  var fringe = document.getElementById('fringe');
-  if (fringe) {
-    var knot = '<rect x="10.5" y="0" width="7" height="9" rx="2" fill="#a9442a" stroke="none"/><path d="M10.5 4.5h7" stroke="#f2ece1" stroke-opacity=".5" stroke-width=".8"/>';
-    var fans = [
-      '<path d="M14 9Q9 32 6 57M14 9Q11 34 9 61M14 9Q13 30 12 55M14 9Q15 33 17 60M14 9Q19 31 20 56M14 9Q22 34 23 59"/>',
-      '<path d="M14 9Q8 30 5 54M14 9Q11 33 9 58M14 9Q13 34 12 61M14 9Q15 31 17 57M14 9Q19 34 21 60M14 9Q21 30 24 55"/>',
-      '<path d="M14 9Q10 33 7 59M14 9Q12 30 10 54M14 9Q13 33 13 60M14 9Q15 30 16 55M14 9Q18 34 19 61M14 9Q22 31 22 57"/>'
-    ];
-    var tassels = '';
-    for (var i = 0; i < 90; i++) {
-      tassels += '<span class="tassel" style="--i:' + i + '"><svg width="28" height="62" viewBox="0 0 28 62" fill="none" stroke="#a9442a" stroke-width="1.2" stroke-linecap="round">' + knot + fans[i % 3] + '</svg></span>';
-    }
-    fringe.innerHTML = tassels;
-  }
-
-  // Footer: the wordmark's lit patch follows the pointer (otherwise it drifts by itself)
+  // Footer: the wordmark's lit patch follows the pointer (it rests in the middle otherwise)
   var wmText = document.getElementById('wmText');
   if (wmText) {
     wmText.addEventListener('pointermove', function (e) {
@@ -366,75 +300,49 @@
   if (loomWaiting) window.addEventListener('bk:loomdone', startHero, { once: true });
   else startHero();
 
-  // Scroll reveal: each block below the hero fades and rises once as it enters the view.
-  // Grid and list children get a small stagger so a row arrives left to right.
-  var heroSection = document.querySelector('[data-hero]').closest('section');
-  var footer = document.querySelector('body > footer');
-  var sections = Array.prototype.filter.call(document.querySelectorAll('main > section, body > footer'), function (s) { return s !== heroSection; });
-  var reveals = [];
-  sections.forEach(function (s) {
-    var box = s.children.length === 1 && /^(DIV|UL)$/.test(s.firstElementChild.tagName) ? s.firstElementChild : s;
-    Array.prototype.forEach.call(box.children, function (child) {
-      if (/\bgrid\b/.test(child.className) && child.children.length > 1) {
-        Array.prototype.forEach.call(child.children, function (c, i) { reveals.push({ el: c, delay: (i % 4) * 0.08 }); });
-      } else {
-        reveals.push({ el: child, delay: 0 });
-      }
-    });
-  });
-
   // The zari rule is laid down like a thread: it draws left to right instead of fading
-  reveals = reveals.filter(function (r) { return !r.el.classList.contains('zari'); });
   document.querySelectorAll('main .zari, footer .zari').forEach(function (z) {
-    z.style.transformOrigin = 'left center';
-    z.style.transform = 'scaleX(0)';
+    if (z.getBoundingClientRect().top <= window.innerHeight) return;   // already in view: leave it drawn
+    z.classList.add('zari-wait');
     M.inView(z, function () {
-      M.animate(z, { transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: 0.8, delay: 0.1, ease: ease })
-        .then(function () { z.style.transform = ''; });
+      z.classList.remove('zari-wait');
+      z.animate({ transform: ['scaleX(0)', 'none'] }, { duration: 800, delay: 100, easing: EASE_CSS, fill: 'backwards' });
     }, { margin: '0px 0px -10% 0px' });
   });
 
-  // Headings are drawn across like a shuttle passing: a wipe from left to right
-  var HIDE_H = 'inset(-10% 100% -10% 0)', SHOW_H = 'inset(-10% -2% -10% 0)';
+  // Scroll reveal: one fade-up per block as it arrives. Content is visible by default; only blocks more than
+  // 100px below the viewport at load are hidden (class rv), so a fast scroll or a failed script never leaves a gap.
+  var heroSection = document.querySelector('[data-hero]').closest('section');
+  var sections = Array.prototype.filter.call(document.querySelectorAll('main > section, body > footer'), function (s) { return s !== heroSection; });
+  var revealEls = [];
   sections.forEach(function (s) {
-    s.querySelectorAll('h2').forEach(function (h) {
-      h.style.clipPath = HIDE_H;
-      M.inView(h, function () {
-        M.animate(h, { clipPath: [HIDE_H, SHOW_H] }, { duration: 1, delay: 0.2, ease: ease })
-          .then(function () { h.style.clipPath = ''; });
-      }, { margin: '0px 0px -10% 0px' });
+    var box = s.children.length === 1 && /^(DIV|UL)$/.test(s.firstElementChild.tagName) ? s.firstElementChild : s;
+    Array.prototype.forEach.call(box.children, function (child) {
+      if (child.classList.contains('zari')) return;
+      if (/\bgrid\b/.test(child.className) && child.children.length > 1) {
+        Array.prototype.forEach.call(child.children, function (c, i) { revealEls.push({ el: c, delay: 0 }); });
+      } else {
+        revealEls.push({ el: child, delay: 0 });
+      }
     });
   });
-
-  // Photo frames unroll top to bottom, like cloth being unfolded
-  var HIDE_F = 'inset(0 0 100% 0)', SHOW_F = 'inset(0 0 0% 0)';
-  sections.forEach(function (s) {
-    s.querySelectorAll('.overflow-hidden').forEach(function (f) {
-      if (!f.querySelector('img')) return;
-      var owner = reveals.filter(function (r) { return r.el === f || r.el.contains(f); })[0];
-      f.style.clipPath = HIDE_F;
-      M.inView(f, function () {
-        M.animate(f, { clipPath: [HIDE_F, SHOW_F] }, { duration: 1, delay: (owner ? owner.delay : 0) + 0.1, ease: ease })
-          .then(function () { f.style.clipPath = ''; });
-      }, { margin: '0px 0px -10% 0px' });
+  // Blocks leave .rv as soon as any part of them is in the viewport. Checked on scroll (a handful of elements)
+  // rather than with an IntersectionObserver, whose callback can lag behind a long jump while images decode.
+  var vh = window.innerHeight, pending = [], revealY = window.scrollY;
+  revealEls.forEach(function (r) {
+    if (r.el.getBoundingClientRect().top > vh + 100) { r.el.classList.add('rv'); pending.push(r); }
+  });
+  var revealTick = function () {
+    var jump = Math.abs(window.scrollY - revealY) > window.innerHeight * 0.6;   // a long jump (anchor, back-to-top, drag): show at once
+    revealY = window.scrollY;
+    pending = pending.filter(function (r) {
+      var b = r.el.getBoundingClientRect();
+      if (b.bottom < 0 || b.top >= window.innerHeight || !r.el.getClientRects().length) return true;
+      r.el.classList.remove('rv');
+      if (!jump) fadeUp(r.el, 12, r.delay, 500);
+      return false;
     });
-  });
-
-  reveals.forEach(function (r) {
-    r.el.style.opacity = '0';
-    r.el.style.transform = 'translateY(24px)';
-    M.inView(r.el, function () {
-      M.animate(r.el, { opacity: [0, 1], transform: ['translateY(24px)', 'translateY(0px)'] }, { duration: 0.6, delay: r.delay, ease: ease })
-        .then(function () { r.el.style.opacity = ''; r.el.style.transform = ''; });
-    }, { margin: r.el.parentElement === footer ? '0px' : '0px 0px -10% 0px' });  // footer items sit at the page end, so they can't clear a 10% margin
-  });
-
-  // Photos drift slightly slower than the page inside their frames
-  document.querySelectorAll('main .overflow-hidden > img').forEach(function (img) {
-    if (heroSection.contains(img) || !M.scroll) return;
-    M.scroll(
-      M.animate(img, { transform: ['translateY(-5%) scale(1.12)', 'translateY(5%) scale(1.12)'] }, { ease: 'linear' }),
-      { target: img.parentElement, offset: ['start end', 'end start'] }
-    );
-  });
+    if (!pending.length) window.removeEventListener('scroll', revealTick);
+  };
+  if (pending.length) window.addEventListener('scroll', revealTick, { passive: true });
 })();

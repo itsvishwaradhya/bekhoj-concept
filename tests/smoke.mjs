@@ -482,6 +482,131 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
   }
 }
 
+// ---- T7: motion budget, native cursor, reveal never hides content, static fringe ----
+{
+  const js = fs.readFileSync(path.join(ROOT, 'assets/js/main.js'), 'utf8');
+  const css7 = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
+  check('T7 cursor, tassel builder, wordmark sweep, heading wipe, image unroll and parallax code removed',
+    !/cur-trail|cur-knot|has-cursor|data-cursor|tassel|clipPath|scale\(1\.12\)|wm-sweep|HIDE_H|HIDE_F/.test(js)
+    && !/\.cur\b|\.cur-|has-cursor|cursor:\s*none|spin-slow|@keyframes (swing|sway|wm-sweep|stitch-run)|\.tassel/.test(css7));
+  check('T7 no animation with infinite iterations in source (the marquee is the only one until T8 removes it)',
+    (css7.match(/infinite/g) || []).length === 1 && /\.notice \{[^}]*infinite/.test(css7) && !/infinite/.test(html.replace(/<style>[\s\S]*?<\/style>/g, m => /infinite/.test(m) ? 'INF' : '')) );
+  check('T7 footer fringe is one static element: no #fringe id, no tassel spans in markup or script',
+    (html.match(/class="fringe"/g) || []).length === 1 && !/id="fringe"/.test(html) && !/tassel/.test(html + js));
+
+  const until7 = (page, fn, ms = 5000, arg = null) => page.waitForFunction(fn, arg, { timeout: ms, polling: 25 }).then(() => true, () => false);
+  const T7P = [
+    { label: 'desktop 1440x900', opts: { viewport: { width: 1440, height: 900 } } },
+    { label: 'mobile 390x664', opts: { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true } },
+    { label: 'reduced motion', opts: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
+  ];
+  for (const prof of T7P) {
+    const reduced = prof.opts.reducedMotion === 'reduce';
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    // at load: only blocks well below the fold are hidden; everything near or in the viewport is visible
+    const loadState = await page.evaluate(() => {
+      const vh = innerHeight;
+      const hidden = [...document.querySelectorAll('.rv')];
+      const bad = hidden.filter(e => e.getBoundingClientRect().top <= vh + 100).length;
+      const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+      const dim = [...document.querySelectorAll('main h2, main img, main article')].filter(e => { const r = e.getBoundingClientRect(); return r.top < vh + 100 && r.bottom > 0 && e.getClientRects().length && !e.closest('[data-hero]'); }).filter(e => eff(e) < 0.99).length;
+      return { hidden: hidden.length, bad, dim };
+    });
+    check(`T7 [${prof.label}] reveal hides nothing at or within 100px of the viewport at load`, loadState.bad === 0 && loadState.dim === 0, JSON.stringify(loadState));
+    if (reduced) check(`T7 [${prof.label}] reduced motion: nothing is hidden for reveal`, loadState.hidden === 0, JSON.stringify(loadState));
+    // native cursor
+    const cur = await page.evaluate(() => ({ cur: document.querySelectorAll('.cur, .cur-trail').length, cls: document.documentElement.classList.contains('has-cursor'),
+      p: [...document.querySelectorAll('body p')].filter(p => p.getClientRects().length && !p.closest('summary, a, button, label')).map(p => getComputedStyle(p).cursor).filter((v, i, a) => a.indexOf(v) === i),
+      none: [...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).cursor === 'none').length }));
+    check(`T7 [${prof.label}] no .cur/.cur-trail, no has-cursor, <p> cursor auto or text, no element with cursor:none`,
+      cur.cur === 0 && !cur.cls && cur.p.every(v => v === 'auto' || v === 'text') && cur.none === 0, JSON.stringify(cur));
+    // scroll top -> bottom -> top, then look at running animations
+    const total = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y <= total; y += 450) { await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), y); await page.waitForTimeout(40); }
+    for (let y = total; y >= 0; y -= 900) { await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), y); await page.waitForTimeout(40); }
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(300);
+    const anims = await page.evaluate(() => document.getAnimations().map(a => ({
+      inf: a.effect.getComputedTiming().iterations === Infinity, name: a.animationName || a.transitionProperty || 'waapi',
+      target: a.effect.target && (a.effect.target.className || a.effect.target.tagName) + '' })));
+    // The delivery marquee (.notice) is the one infinite animation left; T8 removes it and this exclusion with it.
+    const infinite = anims.filter(a => a.inf && !/\bnotice\b/.test(a.target));
+    check(`T7 [${prof.label}] after scrolling top-bottom-top no animation has iterations === Infinity (marquee excepted until T8)`, infinite.length === 0, JSON.stringify(infinite));
+    if (reduced) {
+      const n = await until7(page, () => document.getAnimations().length === 0, 2000);
+      check(`T7 [${prof.label}] getAnimations().length === 0 after load and scroll`, n, JSON.stringify(anims));
+    }
+    // fringe: one static element, no tassels, few svgs in the footer
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await page.waitForTimeout(150);
+    const fr = await page.evaluate(() => {
+      const f = document.querySelectorAll('.fringe'), r = f[0].getBoundingClientRect(), cs = getComputedStyle(f[0]);
+      return { n: f.length, kids: f[0].children.length, svgIn: f[0].querySelectorAll('svg').length, tassels: document.querySelectorAll('.tassel').length,
+        bg: /url\(/.test(cs.backgroundImage), h: r.height, w: r.width, vw: innerWidth, repeat: cs.backgroundRepeat, hem: document.querySelectorAll('footer .hem svg').length };
+    });
+    check(`T7 [${prof.label}] footer fringe is one static element (CSS background), no tassels, no svg for hem/fringe`,
+      fr.n === 1 && fr.kids === 0 && fr.svgIn === 0 && fr.tassels === 0 && fr.bg && fr.h === 62 && fr.w >= fr.vw - 20 && /repeat-x|repeat/.test(fr.repeat) && fr.hem === 0, JSON.stringify(fr));
+    check(`T7 [${prof.label}] no page errors`, errs.length === 0, errs.join());
+    await ctx.close();
+  }
+
+  // reveal: jump to each section top; after 400ms every h2, img and card in view is opaque
+  for (const prof of T7P.slice(0, 2)) {
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    const bad = [];
+    for (const sel of ['#sarees', '#weaves', '#story', '#help', '#faq', '#cta', 'footer']) {
+      await page.evaluate(s => { const e = document.querySelector(s); window.scrollTo({ top: e.getBoundingClientRect().top + scrollY, behavior: 'instant' }); }, sel);
+      await page.waitForTimeout(400);
+      const dim = await page.evaluate(() => {
+        const vh = innerHeight;
+        const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+        return [...document.querySelectorAll('h2, img, article, .weave-card')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top < vh && r.bottom > 0 && !e.closest('.loom'); })
+          .filter(e => eff(e) < 0.99).map(e => (e.tagName + '.' + String(e.className).slice(0, 20) + ' ' + eff(e).toFixed(2)));
+      });
+      if (dim.length) bad.push(sel + ': ' + dim.join(', '));
+    }
+    check(`T7 [${prof.label}] after instant jumps to each section, every h2, img and card in view has opacity >= 0.99 within 400ms`, bad.length === 0, bad.join(' | '));
+    await ctx.close();
+  }
+
+  // motion on: picking an occasion visibly changes the picked and unpicked weave cards (the reveal must not pin inline styles)
+  for (const prof of T7P.slice(0, 2)) {
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    await page.evaluate(() => document.getElementById('weaves').scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await until7(page, () => [...document.querySelectorAll('.weave-card')].every(c => !c.classList.contains('rv') && c.getAnimations().length === 0), 3000);
+    const inline = await page.evaluate(() => [...document.querySelectorAll('.weave-card')].map(c => c.getAttribute('style') || ''));
+    check(`T7 [${prof.label}] weave cards carry no inline style after the reveal`, inline.every(v => v === ''), JSON.stringify(inline));
+    await page.evaluate(() => document.querySelector('#weaves [data-occ]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('#weaves [data-occ]');
+    const changed = await until7(page, () => {
+      const w = document.getElementById('weaves'), pick = w.getAttribute('data-pick');
+      if (!pick) return false;
+      const a = w.querySelector(`[data-card="${pick}"]`), b = [...w.querySelectorAll('.weave-card')].find(c => c !== a);
+      const ty = new DOMMatrix(getComputedStyle(a).transform).m42;
+      return ty <= -5.5 && /169, 68, 42/.test(getComputedStyle(a).boxShadow) && parseFloat(getComputedStyle(b.querySelector('img')).opacity) < 0.6 && parseFloat(getComputedStyle(a.querySelector('img')).opacity) === 1;
+    }, 3000);
+    const st = await page.evaluate(() => { const w = document.getElementById('weaves'), p = w.getAttribute('data-pick'), a = w.querySelector(`[data-card="${p}"]`);
+      const b = [...w.querySelectorAll('.weave-card')].find(c => c !== a); return { p, ty: new DOMMatrix(getComputedStyle(a).transform).m42, ring: getComputedStyle(a).boxShadow.slice(0, 40), dim: getComputedStyle(b.querySelector('img')).opacity }; });
+    check(`T7 [${prof.label}] motion on: picking an occasion lifts and rings the picked weave card and dims the other`, changed, JSON.stringify(st));
+    await ctx.close();
+  }
+}
+
 // ---- concept redirect ----
 {
   const ctx = await browser.newContext();
