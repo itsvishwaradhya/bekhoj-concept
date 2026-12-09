@@ -68,7 +68,7 @@
   .loom { --paper: #faf7f1; --ink: #2a221b; --clay: #a9442a;
     position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--paper); cursor: pointer;
     clip-path: inset(0 0 0 0); transition: clip-path .4s cubic-bezier(.65, 0, .35, 1); }
-  .loom.is-leaving { clip-path: inset(0 0 100% 0); pointer-events: none; }
+  .loom.is-leaving { clip-path: inset(0 0 100% 0); }
   .loom-in { display: flex; flex-direction: column; align-items: center; gap: 22px; transition: opacity .25s ease, transform .4s cubic-bezier(.22, 1, .36, 1); }
   .loom.is-leaving .loom-in { opacity: 0; transform: translateY(-24px); }
   .loom svg { width: min(196px, 52vw); height: auto; overflow: visible; }
@@ -169,6 +169,7 @@
     window.dispatchEvent(new Event('bk:loomdone'));
     el.classList.add('is-leaving');
     document.documentElement.classList.remove('is-weaving');
+    // the overlay keeps catching input while it wipes away (clipped-away parts do not hit-test); it is gone at 450ms
     setTimeout(function () { el.remove(); }, 450);
   }
   // any key (Tab and Shift stay free so keyboard users can reach the skip button), wheel, touch or click skips
@@ -176,7 +177,7 @@
     if (e.type === 'keydown') {
       if (e.key === 'Tab' || e.key === 'Shift') return;
       // Space / paging keys would scroll the page as the scroll lock lifts: skip the intro but keep the hero in view
-      if (!gone && e.target !== skip && [' ', 'Spacebar', 'PageDown', 'PageUp', 'Home', 'End'].indexOf(e.key) !== -1) e.preventDefault();
+      if (!gone && [' ', 'Spacebar', 'PageDown', 'PageUp', 'Home', 'End'].indexOf(e.key) !== -1) e.preventDefault();
     }
     // a tap would otherwise fall through to the link under it once the overlay goes: eat the synthesized click
     if (e.type === 'touchstart' && !gone) {

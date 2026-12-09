@@ -550,6 +550,46 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     }
     check('T6 [desktop] after keyboard skip focus moves to <main> and the page has not scrolled', r.during && r.tag === 'MAIN' && r.scrollY === 0, JSON.stringify(r));
   }
+  {
+    // Tab then Space on the Skip button: the page must not scroll and focus must land on <main>
+    let r = null;
+    for (let attempt = 0; attempt < 3 && !(r && r.during); attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      await page.keyboard.press('Tab');
+      const during = await page.evaluate(() => document.activeElement.className === 'loom-skip' && !!document.querySelector('.loom:not(.is-leaving)'));
+      await page.keyboard.press('Space');
+      await until(page, () => !document.querySelector('.loom'), 2000);
+      await page.waitForTimeout(300);   // give a stray smooth scroll time to show itself
+      r = { during, tag: await page.evaluate(() => document.activeElement.tagName), scrollY: await page.evaluate(() => scrollY) };
+      await ctx.close();
+    }
+    check('T6 [desktop] Tab then Space on Skip leaves scrollY 0 and focus on <main>', r.during && r.tag === 'MAIN' && r.scrollY === 0, JSON.stringify(r));
+  }
+  {
+    // a click on the header logo ~80ms into a timer-driven exit is absorbed by the overlay
+    let r = null;
+    for (let attempt = 0; attempt < 3 && !(r && r.timer); attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } }, () => {
+        window.__c = { input: false, leaving: null };
+        for (const ev of ['keydown', 'wheel', 'touchstart', 'click']) window.addEventListener(ev, () => { window.__c.input = true; }, true);
+        new MutationObserver(() => { const L = document.querySelector('.loom'); if (L && L.classList.contains('is-leaving') && window.__c.leaving === null) window.__c.leaving = performance.now(); })
+          .observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await until(page, () => window.__c.leaving !== null, 3000);
+      await page.waitForTimeout(80);
+      const pt = await page.evaluate(() => { const r = document.querySelector('header a[aria-label]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      const before = page.url();
+      await page.mouse.click(pt.x, pt.y);
+      await until(page, () => !document.querySelector('.loom'), 2000);
+      await page.waitForTimeout(300);
+      r = { timer: await page.evaluate(() => window.__c.leaving !== null), urlSame: page.url() === before, url: page.url() };
+      await ctx.close();
+    }
+    check('T6 [desktop] click on the header logo during a timer-driven exit leaves the URL unchanged', r.timer && r.urlSame, JSON.stringify(r));
+  }
   // no hero flash when no intro covered it: reload, sample H1 opacity every frame
   {
     const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } }, () => {
