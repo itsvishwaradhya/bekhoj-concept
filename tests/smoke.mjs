@@ -71,7 +71,25 @@ check('T2 loom CSS stays inline', /<style>[\s\S]*\.loom[\s\S]*<\/style>/.test(ht
 check('T2 no undefined arrow-nudge / hang-col classes', !/arrow-nudge|hang-col/.test(html));
 // Layout baseline recorded from the pre-change page (d2f8c2c, Tailwind browser build), 1440x900, reduced motion.
 const LAYOUT_BASELINE = { '#sarees': 1196, '#weaves': 2771, '#story': 4492, '#help': 5322, '#faq': 6272, '#cta': 7318, footer: 7874 };
-const LAYOUT_TOLERANCE = 0.02;
+const LAYOUT_TOLERANCE = 0.05; // widened from 2% in T5 (type scale changes shift section heights)
+
+// ---- T5: tokens (static) ----
+{
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
+  const theme = (css.match(/@theme\s*{([\s\S]*?)\n}/) || [])[1] || '';
+  const cols = Object.fromEntries([...theme.matchAll(/--color-([\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
+  const want = { paper: '#faf7f1', sand: '#f2ece1', ink: '#2a221b', 'ink-2': '#5b5047', 'ink-3': '#6e6258', clay: '#a9442a', 'clay-light': '#e59a82', line: 'rgb(42 34 27 / 0.12)', 'line-strong': '#857c74' };
+  check('T5 @theme has exactly the design-direction colour tokens', JSON.stringify(cols, Object.keys(want).sort()) === JSON.stringify(want, Object.keys(want).sort()) && Object.keys(cols).length === Object.keys(want).length, JSON.stringify(cols));
+  const ts = Object.fromEntries([...theme.matchAll(/--text-(xs|sm|base|lg|xl|2xl|3xl|4xl|5xl):\s*(\d+)px;/g)].map(m => [m[1], +m[2]]));
+  check('T5 @theme --text-* scale 12/14/16/18/22/28/36/48/60', JSON.stringify(ts) === JSON.stringify({ xs: 12, sm: 14, base: 16, lg: 18, xl: 22, '2xl': 28, '3xl': 36, '4xl': 48, '5xl': 60 }), JSON.stringify(ts));
+  check('T5 no text-ink/NN tints or arbitrary text sizes left in markup or JS',
+    !/text-ink\/\d+|text-\[\d/.test(html + fs.readFileSync(path.join(ROOT, 'assets/js/main.js'), 'utf8')));
+  const fl = [...html.matchAll(/<link href="(https:\/\/fonts\.googleapis\.com\/css2[^"]+)"/g)].map(m => decodeURIComponent(m[1]));
+  const tiro = fl.find(u => /Tiro/.test(u)) || '', main = fl.find(u => /Fraunces/.test(u)) || '';
+  check('T5 Google Fonts: Tiro request is a &text= subset of the Hindi wordmark; Fraunces/DM Sans request has only used axes',
+    /&text=भारत एक खोज&/.test(tiro) && !/text=/.test(main) && /DM\+Sans:wght@400;500&/.test(main) && /Fraunces:ital,opsz,wght@0,9\.\.144,400;0,9\.\.144,500;1,9\.\.144,400&/.test(main), fl.join(' || '));
+  check('T5 axe-core pinned exactly as devDependency', /^\d+\.\d+\.\d+$/.test(pkgDev['axe-core'] || ''), String(pkgDev['axe-core']));
+}
 
 // ---- per-profile browser checks ----
 for (const prof of PROFILES) {
@@ -111,6 +129,48 @@ for (const prof of PROFILES) {
   const broken = await page.$$eval('img', els => els.filter(i => i.getClientRects().length > 0 && !(i.complete && i.naturalWidth > 0)).map(i => i.getAttribute('src')));
   // (images in display:none containers, e.g. the CTA photo on mobile, are never fetched by lazy loading, so they are excluded)
   check(`T1 [${prof.label}] every img complete with naturalWidth > 0 after scrolling`, broken.length === 0, broken.join());
+  // ---- T5: tokens, contrast, type scale ----
+  {
+    const total5 = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < total5 + 600; y += 500) { await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), y); await page.waitForTimeout(60); }
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(400);
+    await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+    const axeRes = await page.evaluate(() => axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } }));
+    const bad = axeRes.violations.flatMap(v => v.nodes.map(n => `${n.target.join(' ')} :: ${(n.any[0] || {}).message || ''}`.slice(0, 200)));
+    check(`T5 [${prof.label}] axe color-contrast: 0 violations`, bad.length === 0, `${bad.length}: ${bad.slice(0, 6).join(' | ')}`);
+    const ctl = await page.evaluate(() => {
+      const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+      const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const bg = getComputedStyle(document.body).backgroundColor;
+      const els = [...document.querySelectorAll('.chip[aria-pressed="false"], #faqSearch, a.rounded-\\[10px\\].border:not([class*="border-paper"]):not([class*="bg-"])')];
+      return { n: els.length, items: els.map(e => { const cs = getComputedStyle(e); return { c: cs.borderTopColor, w: cs.borderTopWidth, ratio: cr(cs.borderTopColor, bg), cls: e.className.slice(0, 40) }; }) };
+    });
+    const weak = ctl.items.filter(i => i.c !== 'rgb(133, 124, 116)' || i.ratio < 3 || i.w === '0px');
+    check(`T5 [${prof.label}] chips, FAQ search, outline buttons use --color-line-strong with >= 3:1`, ctl.n >= 9 && weak.length === 0, JSON.stringify(weak.slice(0, 3)) + ' n=' + ctl.n);
+    const sizes = await page.evaluate(() => {
+      const ok = new Set([12, 14, 16, 18, 22, 28, 36, 48, 60]);
+      const out = [], seen = new Set();
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walker.nextNode())) {
+        if (!n.textContent.trim()) continue;
+        const el = n.parentElement;
+        if (!el || el.closest('svg, [aria-hidden="true"], script, style, noscript, footer .wm-text, .wm-text, .loom')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const fs = parseFloat(cs.fontSize);
+        if (!ok.has(fs) && !seen.has(el)) { seen.add(el); out.push(`${fs}px ${el.tagName}.${String(el.className).slice(0, 30)} "${n.textContent.trim().slice(0, 20)}"`); }
+      }
+      const h1 = parseFloat(getComputedStyle(document.querySelector('h1')).fontSize);
+      return { out, h1 };
+    });
+    const wantH1 = prof.opts.isMobile ? 36 : 60;
+    check(`T5 [${prof.label}] every visible text size in {12,14,16,18,22,28,36,48,60}px, none < 12px`, sizes.out.length === 0, sizes.out.slice(0, 8).join(' | '));
+    check(`T5 [${prof.label}] H1 is ${wantH1}px`, sizes.h1 === wantH1, String(sizes.h1));
+    const fonts = await page.evaluate(async () => { await document.fonts.ready; return { f: document.fonts.check('400 20px Fraunces'), d: document.fonts.check('400 16px "DM Sans"'), t: document.fonts.check('400 20px "Tiro Devanagari Hindi"', 'भारत एक खोज') }; });
+    check(`T5 [${prof.label}] document.fonts.check: Fraunces, DM Sans, Tiro`, fonts.f && fonts.d && fonts.t, JSON.stringify(fonts));
+  }
   // ---- T3: self-hosted JS, no Lenis, interactions ----
   const allowedHosts = new Set([new URL(BASE).host, 'fonts.googleapis.com', 'fonts.gstatic.com']);
   const badHosts = [...hosts].filter(h => !allowedHosts.has(h));

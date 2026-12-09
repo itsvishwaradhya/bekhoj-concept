@@ -7,9 +7,33 @@
   --color-paper: #faf7f1;
   --color-sand: #f2ece1;
   --color-ink: #2a221b;
+  --color-ink-2: #5b5047;
+  --color-ink-3: #6e6258;
   --color-clay: #a9442a;
+  --color-clay-light: #e59a82;
+  --color-line: rgb(42 34 27 / 0.12);
+  --color-line-strong: #857c74;
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.5;
+  --text-sm: 14px;
+  --text-sm--line-height: 1.5;
+  --text-base: 16px;
+  --text-base--line-height: 1.5;
+  --text-lg: 18px;
+  --text-lg--line-height: 1.55;
+  --text-xl: 22px;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 36px;
+  --text-3xl--line-height: 1.15;
+  --text-4xl: 48px;
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 60px;
+  --text-5xl--line-height: 1.05;
   --font-deva: "Tiro Devanagari Hindi", "Fraunces", serif;
 }
 /* motion: one ease-out for everything that arrives or responds, one gentle overshoot for things that hang and swing.
@@ -54,6 +78,7 @@ body {
 .tag { position: relative; background: var(--color-paper); border: 1px solid rgb(42 34 27 / 0.12); border-radius: 6px 6px 6px 6px; box-shadow: 0 12px 30px -12px rgb(42 34 27 / 0.25); }
 .tag::before { content: ""; position: absolute; top: 12px; left: 12px; width: 8px; height: 8px; border-radius: 9999px; border: 1px solid rgb(42 34 27 / 0.3); background: var(--color-sand); }
 /* filter chips */
+.chip[aria-pressed="true"] [data-chipcount] { color: rgb(250 247 241 / .8); }
 .chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
 /* ---- cursor: a needle's knot with thread trailing behind (fine pointers only; set up by script) ---- */
 html.has-cursor, html.has-cursor * { cursor: none !important; }
@@ -108,7 +133,7 @@ html.has-cursor :is(input, textarea, select) { cursor: text !important; }
 .faq-sum { display: flex; cursor: pointer; align-items: center; gap: 1.25rem; font-size: 1.125rem; }
 .faq-q { flex: 1; transition: transform .35s var(--ease-out), color .2s; }
 .faq-sum:hover .faq-q { transform: translateX(5px); }
-.faq-num { width: 1.5rem; flex: none; font-family: var(--font-display); font-size: .875rem; color: rgb(42 34 27 / .4); transition: color .2s; }
+.faq-num { width: 1.5rem; flex: none; font-family: var(--font-display); font-size: .875rem; color: var(--color-ink-3); transition: color .2s; }
 .faq-sum:hover .faq-num, details[open] .faq-num { color: var(--color-clay); }
 .faq-knot { flex: none; width: 11px; height: 11px; margin-right: 4px; border: 1.5px solid var(--color-clay); background: transparent; transform: rotate(45deg); transition: transform .5s var(--ease-spring), background-color .3s; }
 details[open] .faq-knot { background: var(--color-clay); transform: rotate(225deg) scale(1.15); }
@@ -136,8 +161,8 @@ details[open] .faq-a::before { animation: rail-in .7s var(--ease-out) both; }
 .rfill { position: absolute; left: 0; top: 20px; height: 2px; width: 93.75%; background-image: repeating-linear-gradient(90deg, var(--color-clay) 0 6px, transparent 6px 10px); transition: width 2.8s linear; }
 .rparcel { position: absolute; top: 15px; left: 93.75%; width: 11px; height: 11px; margin-left: -5.5px; transform: rotate(45deg); background: var(--color-ink); transition: left 2.8s linear; }
 .rtick { position: absolute; top: 14px; width: 1px; height: 14px; background: rgb(42 34 27 / .25); }
-.rnum { position: absolute; top: 36px; transform: translateX(-50%); font-size: 11px; color: rgb(42 34 27 / .5); }
-.rmark { position: absolute; top: 7px; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; margin-left: -14px; border-radius: 9999px; background: var(--color-clay); color: #fff; font-family: var(--font-display); font-size: 13px; transition: background-color .35s ease calc(var(--p) * 2.8s), color .35s ease calc(var(--p) * 2.8s), box-shadow .35s ease calc(var(--p) * 2.8s); box-shadow: 0 0 0 4px var(--color-sand); }
+.rnum { position: absolute; top: 36px; transform: translateX(-50%); font-size: 12px; color: var(--color-ink-3); }
+.rmark { position: absolute; top: 7px; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; margin-left: -14px; border-radius: 9999px; background: var(--color-clay); color: #fff; font-family: var(--font-display); font-size: 14px; transition: background-color .35s ease calc(var(--p) * 2.8s), color .35s ease calc(var(--p) * 2.8s), box-shadow .35s ease calc(var(--p) * 2.8s); box-shadow: 0 0 0 4px var(--color-sand); }
 .ruler.wait .rfill { width: 0; }
 .ruler.wait .rparcel { left: 0; }
 .ruler.wait .rmark { background: var(--color-sand); color: var(--color-clay); box-shadow: 0 0 0 1px var(--color-clay), 0 0 0 4px var(--color-sand); }
