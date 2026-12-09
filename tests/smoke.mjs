@@ -976,7 +976,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       const hashSarees = [...document.querySelectorAll('a[href^="#sarees"]')].filter(a => !inNav(a)).map(vis);
       const navSarees = [...document.querySelectorAll('#nav a[href^="#sarees"]')].length;
       const coll = [...document.querySelectorAll('a[href*="bekhoj.com/collections/"]')].filter(a => !a.closest('#nav')).map(a => ({ href: a.getAttribute('href').split('/').pop(), t: vis(a) }));
-      const ext = [...document.querySelectorAll('main a[href^="https://www.bekhoj.com"]')].filter(a => !a.closest('article, .hero-photo')).map(a => ({ t: vis(a), arrow: !!a.querySelector('svg[aria-hidden="true"]'), sr: [...a.querySelectorAll('.sr-only')].map(x => x.textContent.trim()) }));
+      const ext = [...document.querySelectorAll('main a[href^="https://www.bekhoj.com"]')].filter(a => !a.closest('#sarees article, .hero-photo')).map(a => ({ t: vis(a), arrow: !!a.querySelector('svg[aria-hidden="true"]'), sr: [...a.querySelectorAll('.sr-only')].map(x => x.textContent.trim()) }));
       return { hashSarees, navSarees, coll, ext };
     });
     check(`T9 [${prof.label}] every in-page CTA to #sarees reads "See the sarees"`, L.hashSarees.length >= 1 && L.hashSarees.every(t => t === 'See the sarees'), JSON.stringify(L.hashSarees));
