@@ -69,8 +69,11 @@ body {
   border-bottom: 1px solid rgb(0 0 0 / 0.08);
 }
 /* paper tag: the swing tag tied to a saree, with its punched hole */
+/* in the components layer on purpose: an unlayered .tag { position } beats Tailwind utilities, which stopped md:absolute from reaching the hero tag */
+@layer components {
 .tag { position: relative; background: var(--color-paper); border: 1px solid rgb(42 34 27 / 0.12); border-radius: 6px 6px 6px 6px; box-shadow: 0 12px 30px -12px rgb(42 34 27 / 0.25); }
 .tag::before { content: ""; position: absolute; top: 12px; left: 12px; width: 8px; height: 8px; border-radius: 9999px; border: 1px solid rgb(42 34 27 / 0.3); background: var(--color-sand); }
+}
 /* filter chips */
 .chip[aria-pressed="true"] [data-chipcount] { color: rgb(250 247 241 / .8); }
 .chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
@@ -223,6 +226,8 @@ a:hover > .arrow-i, a:focus-visible > .arrow-i { transform: translateX(3px); }
 .step-line::after { content: ""; position: absolute; left: 0; right: 0; top: -.5px; height: 2px; transform-origin: left center; background-image: repeating-linear-gradient(90deg, var(--color-clay) 0 6px, transparent 6px 10px); transition: transform .6s var(--ease-out) calc(var(--i) * .55s + .35s); }
 .step:last-child .step-line { display: none; }
 @media (max-width: 1023px) { .step:nth-child(2n) .step-line { display: none; } }
+/* one column below 360px (a 320px phone): the thread between neighbours is only drawn side by side */
+@media (max-width: 359px) { .step .step-line { display: none; } }
 .steps.weave-wait .step-knot { background-color: var(--color-paper); transform: rotate(45deg) scale(.7); }
 .steps.weave-wait .step-line::after { transform: scaleX(0); }
 /* each icon draws itself when its knot lights, and again when you hover the step */

@@ -26,7 +26,23 @@
     World      the loom, raw silk, paper tags
     Signature  a thin double rule, like a saree border stripe, above each section label
 -->
-<link rel="preload" as="image" href="assets/img/saree-purple.jpg" fetchpriority="high">
+<!-- AVIF-only preload: browsers without AVIF skip it and load the hero normally -->
+<link rel="preload" as="image" type="image/avif" href="assets/img/saree-purple-hero-376.jpg" imagesrcset="assets/img/saree-purple-hero-376.avif 376w" imagesizes="(min-width: 1152px) 437px, (min-width: 768px) calc(41.67vw - 44px), calc(100vw - 48px)" fetchpriority="high">
+<meta name="theme-color" content="#faf7f1">
+<!-- social preview. og:image must be an absolute URL: it points at this preview's GitHub Pages address.
+     At launch change it (and add og:url) to the bekhoj.com address. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BEKHOJ INDIA">
+<meta property="og:title" content="Chanderi and Maheshwari Handloom Sarees from Madhya Pradesh | BEKHOJ INDIA">
+<meta property="og:description" content="Handwoven Chanderi and Maheshwari sarees from Madhya Pradesh. Chanderi from ₹2,500, Maheshwari from ₹3,799. Tax and shipping included, ships in 2 to 3 business days.">
+<meta property="og:image" content="https://itsvishwaradhya.github.io/bekhoj-concept/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BEKHOJ INDIA horse logo beside a folded purple Chanderi silk saree">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="shortcut icon" href="favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&display=swap" rel="stylesheet">
@@ -52,7 +68,7 @@
       "@type": "FAQPage",
       "mainEntity": [
         {"@type": "Question", "name": "Chanderi or Maheshwari: which should I choose?", "acceptedAnswer": {"@type": "Answer", "text": "Maheshwari is light and easy to drape, good for long days and a first handloom saree. Chanderi is featherlight with a soft sheen and fine zari, made for festivals and weddings. For the most special occasions, look at Chanderi katan or pattu silk."}},
-        {"@type": "Question", "name": "Do the prices include tax and shipping?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The price on every saree already includes tax and shipping, so checkout holds no surprise."}},
+        {"@type": "Question", "name": "Do the prices include tax and shipping?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The price on every saree already includes tax and shipping, so there are no surprises at checkout."}},
         {"@type": "Question", "name": "How long does delivery take?", "acceptedAnswer": {"@type": "Answer", "text": "In-stock sarees ship within 2 to 3 business days and arrive within 7 to 8 days. Festive peaks can add a few days."}},
         {"@type": "Question", "name": "Can I return a saree?", "acceptedAnswer": {"@type": "Answer", "text": "Only if it arrives damaged, defective or wrong. Record an unboxing video, keep the tags and packaging, and write to care@bekhoj.com. Approved refunds go back to your original payment method within 10 business days. Not sure about a saree? Ask us before you order."}},
         {"@type": "Question", "name": "Can it arrive ready to wear?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add fall and pico on the saree page before you check out."}},
@@ -195,7 +211,7 @@
 
 
 <!-- ============ Trust bar: three plain facts, static. On a phone it shows the first one in full ============ -->
-<div class="trust bg-ink text-sm text-paper">
+<div class="trust bg-ink text-sm text-paper" role="region" aria-label="Order facts">
   <p class="mx-auto max-w-6xl px-6 py-2 text-center"><span>Tax and shipping included</span><span class="hidden md:inline"> &middot; </span><span class="hidden md:inline">Ships in 2 to 3 business days</span><span class="hidden md:inline"> &middot; </span><span class="hidden md:inline">Handwoven in Madhya Pradesh</span></p>
 </div>
 
@@ -237,6 +253,31 @@
 <!-- ============ 1. Hero: what it is, where it is from, what it costs ============ -->
 <section id="hero">
   <div class="mx-auto max-w-6xl px-6 pt-6 pb-16 md:pt-12 md:pb-24 grid md:grid-cols-12 gap-8 md:gap-10 items-center">
+    <!-- the photo comes first in the source so Tab and screen readers follow the phone layout (photo, then text); md:order-last puts it on the right from tablet up -->
+    <figure data-hero class="relative md:order-last md:col-span-5">
+      <!-- an offset border behind the photo, like the stripe framing a saree's pallu -->
+      <span class="pointer-events-none absolute inset-0 hidden translate-x-3 translate-y-3 rounded-2xl border border-clay/40 md:block" aria-hidden="true">
+        <span class="absolute -bottom-[3px] -right-[3px] h-[5px] w-[5px] rotate-45 bg-clay"></span>
+      </span>
+      <a href="https://www.bekhoj.com/products/purple-pattu-silk" class="hero-photo relative block overflow-hidden rounded-2xl bg-sand">
+        <picture><source type="image/avif" srcset="assets/img/saree-purple-hero-376.avif 376w" sizes="(min-width: 1152px) 437px, (min-width: 768px) calc(41.67vw - 44px), calc(100vw - 48px)"><source type="image/webp" srcset="assets/img/saree-purple-hero-376.webp 376w" sizes="(min-width: 1152px) 437px, (min-width: 768px) calc(41.67vw - 44px), calc(100vw - 48px)"><img src="assets/img/saree-purple-hero-376.jpg" srcset="assets/img/saree-purple-hero-376.jpg 376w" sizes="(min-width: 1152px) 437px, (min-width: 768px) calc(41.67vw - 44px), calc(100vw - 48px)" width="376" height="470" alt="Purple Chanderi pattu silk saree with a gold zari border and gold butis" class="aspect-[4/3] md:aspect-[4/5] w-full object-cover" fetchpriority="high"></picture>
+        <span class="lens" aria-hidden="true"></span>
+        <span class="look-chip absolute bottom-3 right-3 z-[3] inline-flex items-center gap-1.5 rounded-full bg-paper/90 px-3 py-1.5 text-xs text-ink-2 backdrop-blur" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+          Look closer at the weave
+        </span>
+      </a>
+      <!-- paper tag, like the one tied to every saree -->
+      <figcaption class="tag relative mt-4 w-full p-4 pl-9 text-sm md:absolute md:-bottom-6 md:-left-8 md:mt-0 md:w-60">
+        <span class="tag-string hidden md:block" aria-hidden="true"></span>
+        <p class="font-display text-lg leading-tight">Chanderi pattu silk</p>
+        <p class="mt-1 text-ink-3">Pure mulberry silk, gold zari border</p>
+        <p class="mt-3 flex items-baseline justify-between border-t border-dashed border-line pt-2">
+          <span class="text-ink-3">In stock</span>
+          <span class="font-medium num">&#8377;10,850</span>
+        </p>
+      </figcaption>
+    </figure>
     <div class="md:col-span-7">
       <p data-hero class="flex items-center gap-3 text-sm text-ink-3">
         <span class="font-deva text-base text-clay" lang="hi">भारत एक खोज</span>
@@ -272,36 +313,12 @@
       </dl>
     </div>
 
-    <figure data-hero class="relative order-first md:order-none md:col-span-5">
-      <!-- an offset border behind the photo, like the stripe framing a saree's pallu -->
-      <span class="pointer-events-none absolute inset-0 hidden translate-x-3 translate-y-3 rounded-2xl border border-clay/40 md:block" aria-hidden="true">
-        <span class="absolute -bottom-[3px] -right-[3px] h-[5px] w-[5px] rotate-45 bg-clay"></span>
-      </span>
-      <a href="https://www.bekhoj.com/products/purple-pattu-silk" class="hero-photo relative block overflow-hidden rounded-2xl bg-sand" aria-label="Purple Chanderi pattu silk saree, ₹10,850">
-        <img src="assets/img/saree-purple.jpg" width="640" height="640" alt="Purple Chanderi pattu silk saree with a gold zari border, photographed folded on a floor" class="aspect-[4/3] md:aspect-square w-full object-cover" fetchpriority="high">
-        <span class="lens" aria-hidden="true"></span>
-        <span class="look-chip absolute bottom-3 right-3 z-[3] inline-flex items-center gap-1.5 rounded-full bg-paper/90 px-3 py-1.5 text-xs text-ink-2 backdrop-blur" aria-hidden="true">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-          Look closer at the weave
-        </span>
-      </a>
-      <!-- paper tag, like the one tied to every saree -->
-      <figcaption class="tag relative mt-4 w-full p-4 pl-9 text-sm md:absolute md:-bottom-6 md:-left-8 md:mt-0 md:w-60">
-        <span class="tag-string hidden md:block" aria-hidden="true"></span>
-        <p class="font-display text-lg leading-tight">Chanderi pattu silk</p>
-        <p class="mt-1 text-ink-3">Pure mulberry silk, gold zari border</p>
-        <p class="mt-3 flex items-baseline justify-between border-t border-dashed border-line pt-2">
-          <span class="text-ink-3">In stock</span>
-          <span class="font-medium num">&#8377;10,850</span>
-        </p>
-      </figcaption>
-    </figure>
   </div>
 </section>
 
 <!-- ============ 2. Proof strip: the four reasons, said once, on one thread ============ -->
 <section aria-label="Why order from BEKHOJ" class="border-y border-line bg-paper/60">
-  <ul class="steps mx-auto max-w-6xl px-6 py-12 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
+  <ul class="steps mx-auto max-w-6xl px-6 py-12 grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
     <li class="step relative pt-9" style="--i:0">
       <span class="step-knot" aria-hidden="true"></span><span class="step-line" aria-hidden="true"></span>
       <div class="flex gap-3">
@@ -335,10 +352,10 @@
     <li class="step relative pt-9" style="--i:3">
       <span class="step-knot" aria-hidden="true"></span><span class="step-line" aria-hidden="true"></span>
       <div class="flex gap-3">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="mt-1 shrink-0 text-clay" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="mt-1 shrink-0 text-clay" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
         <div>
-          <p class="font-display text-xl leading-snug tracking-tight">Made by hand</p>
-          <p class="mt-1.5 text-base leading-relaxed text-ink-2">On handlooms in Chanderi and Maheshwar.</p>
+          <p class="font-display text-xl leading-snug tracking-tight">On the handloom</p>
+          <p class="mt-1.5 text-base leading-relaxed text-ink-2">Woven in Chanderi and Maheshwar.</p>
         </div>
       </div>
     </li>
@@ -371,7 +388,7 @@
 
     <article class="group relative flex flex-col" data-weave="maheshwari">
       <div class="relative overflow-hidden rounded-2xl bg-sand">
-        <img src="assets/img/saree-pink.jpg" width="640" height="640" alt="Pink handwoven Maheshwari saree with a gold zari border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-pink-480.avif 480w, assets/img/saree-pink-640.avif 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><source type="image/webp" srcset="assets/img/saree-pink-480.webp 480w, assets/img/saree-pink-640.webp 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><img src="assets/img/saree-pink-640.jpg" srcset="assets/img/saree-pink-480.jpg 480w, assets/img/saree-pink-640.jpg 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)" width="640" height="640" alt="Pink handwoven Maheshwari saree with a gold zari border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async"></picture>
         <span class="peek-tag" aria-hidden="true"><span class="peek-string"></span><span class="peek-card"><span class="block font-display text-sm leading-none">In stock</span></span></span>
       </div>
       <p class="mt-4 flex items-center gap-2 text-sm text-ink-3"><span class="swatch" style="--sw:#c2185b" aria-hidden="true"></span>Maheshwari &middot; Maheshwar, Khargone district</p>
@@ -382,7 +399,7 @@
 
     <article class="group relative flex flex-col" data-weave="maheshwari">
       <div class="relative overflow-hidden rounded-2xl bg-sand">
-        <img src="assets/img/saree-blue.jpg" width="640" height="640" alt="Royal blue Maheshwari saree with a purple and gold striped border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-blue-480.avif 480w, assets/img/saree-blue-640.avif 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><source type="image/webp" srcset="assets/img/saree-blue-480.webp 480w, assets/img/saree-blue-640.webp 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><img src="assets/img/saree-blue-640.jpg" srcset="assets/img/saree-blue-480.jpg 480w, assets/img/saree-blue-640.jpg 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)" width="640" height="640" alt="Royal blue Maheshwari saree with a purple and gold striped border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async"></picture>
         <span class="peek-tag" aria-hidden="true"><span class="peek-string"></span><span class="peek-card"><span class="block font-display text-sm leading-none">In stock</span></span></span>
       </div>
       <p class="mt-4 flex items-center gap-2 text-sm text-ink-3"><span class="swatch" style="--sw:#232d8c" aria-hidden="true"></span>Maheshwari &middot; Maheshwar, Khargone district</p>
@@ -393,7 +410,7 @@
 
     <article class="group relative flex flex-col" data-weave="chanderi">
       <div class="relative overflow-hidden rounded-2xl bg-sand">
-        <img src="assets/img/saree-yellow.jpg" width="640" height="640" alt="Yellow Chanderi cotton silk saree with small woven motifs and a gold border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-yellow-480.avif 480w, assets/img/saree-yellow-640.avif 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><source type="image/webp" srcset="assets/img/saree-yellow-480.webp 480w, assets/img/saree-yellow-640.webp 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><img src="assets/img/saree-yellow-640.jpg" srcset="assets/img/saree-yellow-480.jpg 480w, assets/img/saree-yellow-640.jpg 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)" width="640" height="640" alt="Yellow Chanderi cotton silk saree with small woven motifs and a gold border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async"></picture>
         <span class="peek-tag" aria-hidden="true"><span class="peek-string"></span><span class="peek-card"><span class="block font-display text-sm leading-none">In stock</span></span></span>
       </div>
       <p class="mt-4 flex items-center gap-2 text-sm text-ink-3"><span class="swatch" style="--sw:#f2b01e" aria-hidden="true"></span>Chanderi &middot; Chanderi, Ashoknagar district</p>
@@ -404,7 +421,7 @@
 
     <article class="group relative flex flex-col" data-weave="chanderi">
       <div class="relative overflow-hidden rounded-2xl bg-sand">
-        <img src="assets/img/saree-purple.jpg" width="640" height="640" alt="Purple Chanderi pattu silk saree with a gold border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-purple-480.avif 480w, assets/img/saree-purple-640.avif 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><source type="image/webp" srcset="assets/img/saree-purple-480.webp 480w, assets/img/saree-purple-640.webp 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><img src="assets/img/saree-purple-640.jpg" srcset="assets/img/saree-purple-480.jpg 480w, assets/img/saree-purple-640.jpg 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)" width="640" height="640" alt="Purple Chanderi pattu silk saree with a gold border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async"></picture>
         <span class="peek-tag" aria-hidden="true"><span class="peek-string"></span><span class="peek-card"><span class="block font-display text-sm leading-none">In stock</span></span></span>
       </div>
       <p class="mt-4 flex items-center gap-2 text-sm text-ink-3"><span class="swatch" style="--sw:#6b1d7d" aria-hidden="true"></span>Chanderi &middot; Chanderi, Ashoknagar district</p>
@@ -415,7 +432,7 @@
 
     <article class="group relative flex flex-col" data-weave="chanderi">
       <div class="relative overflow-hidden rounded-2xl bg-sand">
-        <img src="assets/img/saree-magenta.jpg" width="640" height="640" alt="Folded magenta Chanderi katan saree with small gold flower motifs" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-magenta-480.avif 480w, assets/img/saree-magenta-640.avif 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><source type="image/webp" srcset="assets/img/saree-magenta-480.webp 480w, assets/img/saree-magenta-640.webp 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><img src="assets/img/saree-magenta-640.jpg" srcset="assets/img/saree-magenta-480.jpg 480w, assets/img/saree-magenta-640.jpg 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)" width="640" height="640" alt="Folded magenta Chanderi katan saree with small gold flower motifs" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async"></picture>
         <span class="peek-tag" aria-hidden="true"><span class="peek-string"></span><span class="peek-card"><span class="block font-display text-sm leading-none">In stock</span></span></span>
       </div>
       <p class="mt-4 flex items-center gap-2 text-sm text-ink-3"><span class="swatch" style="--sw:#a3167a" aria-hidden="true"></span>Chanderi &middot; Chanderi, Ashoknagar district</p>
@@ -426,7 +443,7 @@
 
     <article class="group relative flex flex-col" data-weave="chanderi">
       <div class="relative overflow-hidden rounded-2xl bg-sand">
-        <img src="assets/img/saree-mustard.jpg" width="640" height="640" alt="Folded mustard and orange Chanderi katan silk saree with a nakshi border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-mustard-480.avif 480w, assets/img/saree-mustard-640.avif 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><source type="image/webp" srcset="assets/img/saree-mustard-480.webp 480w, assets/img/saree-mustard-640.webp 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)"><img src="assets/img/saree-mustard-640.jpg" srcset="assets/img/saree-mustard-480.jpg 480w, assets/img/saree-mustard-640.jpg 640w" sizes="(min-width: 1152px) 347px, (min-width: 1024px) calc(33.33vw - 37px), (min-width: 640px) calc(50vw - 36px), calc(100vw - 48px)" width="640" height="640" alt="Folded mustard and orange Chanderi katan silk saree with a nakshi border" class="aspect-[4/5] w-full object-cover" loading="lazy" decoding="async"></picture>
         <span class="peek-tag" aria-hidden="true"><span class="peek-string"></span><span class="peek-card"><span class="block font-display text-sm leading-none">In stock</span></span></span>
       </div>
       <p class="mt-4 flex items-center gap-2 text-sm text-ink-3"><span class="swatch" style="--sw:#c98a1b" aria-hidden="true"></span>Chanderi &middot; Chanderi, Ashoknagar district</p>
@@ -470,7 +487,7 @@
       <article class="weave-card group rounded-2xl bg-paper p-3" data-card="maheshwari">
         <span class="pick-tag" aria-hidden="true">Suits you</span>
         <div class="overflow-hidden rounded-xl">
-        <img src="assets/img/saree-blue.jpg" width="640" height="640" alt="Royal blue Maheshwari saree with a purple and gold border" class="aspect-[16/10] w-full object-cover transition-[scale] duration-700 ease-out group-hover:scale-105" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-blue-480.avif 480w, assets/img/saree-blue-640.avif 640w" sizes="(min-width: 1152px) 516px, (min-width: 768px) calc(50vw - 60px), calc(100vw - 72px)"><source type="image/webp" srcset="assets/img/saree-blue-480.webp 480w, assets/img/saree-blue-640.webp 640w" sizes="(min-width: 1152px) 516px, (min-width: 768px) calc(50vw - 60px), calc(100vw - 72px)"><img src="assets/img/saree-blue-640.jpg" srcset="assets/img/saree-blue-480.jpg 480w, assets/img/saree-blue-640.jpg 640w" sizes="(min-width: 1152px) 516px, (min-width: 768px) calc(50vw - 60px), calc(100vw - 72px)" width="640" height="640" alt="Royal blue Maheshwari saree with a purple and gold border" class="aspect-[16/10] w-full object-cover transition-[scale] duration-700 ease-out group-hover:scale-105" loading="lazy" decoding="async"></picture>
         </div>
         <div class="p-4 md:p-6">
           <p class="text-sm text-ink-3">From Maheshwar, on the Narmada</p>
@@ -488,7 +505,7 @@
       <article class="weave-card group rounded-2xl bg-paper p-3" data-card="chanderi">
         <span class="pick-tag" aria-hidden="true">Suits you</span>
         <div class="overflow-hidden rounded-xl">
-        <img src="assets/img/saree-yellow.jpg" width="640" height="640" alt="Yellow Chanderi cotton silk saree with small woven motifs and a gold border" class="aspect-[16/10] w-full object-cover transition-[scale] duration-700 ease-out group-hover:scale-105" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-yellow-480.avif 480w, assets/img/saree-yellow-640.avif 640w" sizes="(min-width: 1152px) 516px, (min-width: 768px) calc(50vw - 60px), calc(100vw - 72px)"><source type="image/webp" srcset="assets/img/saree-yellow-480.webp 480w, assets/img/saree-yellow-640.webp 640w" sizes="(min-width: 1152px) 516px, (min-width: 768px) calc(50vw - 60px), calc(100vw - 72px)"><img src="assets/img/saree-yellow-640.jpg" srcset="assets/img/saree-yellow-480.jpg 480w, assets/img/saree-yellow-640.jpg 640w" sizes="(min-width: 1152px) 516px, (min-width: 768px) calc(50vw - 60px), calc(100vw - 72px)" width="640" height="640" alt="Yellow Chanderi cotton silk saree with small woven motifs and a gold border" class="aspect-[16/10] w-full object-cover transition-[scale] duration-700 ease-out group-hover:scale-105" loading="lazy" decoding="async"></picture>
         </div>
         <div class="p-4 md:p-6">
           <p class="text-sm text-ink-3">From the town of Chanderi</p>
@@ -666,7 +683,7 @@
       </details>
       <details class="faq border-b border-line py-6">
         <summary class="faq-sum"><span class="faq-num" aria-hidden="true">02</span><span class="faq-q">Do the prices include tax and shipping?</span><span class="faq-knot" aria-hidden="true"></span></summary>
-        <p class="faq-a mt-4 leading-relaxed text-ink-2">Yes. The price on every saree already includes tax and shipping, so checkout holds no surprise.</p>
+        <p class="faq-a mt-4 leading-relaxed text-ink-2">Yes. The price on every saree already includes tax and shipping, so there are no surprises at checkout.</p>
       </details>
       <details class="faq border-b border-line py-6">
         <summary class="faq-sum"><span class="faq-num" aria-hidden="true">03</span><span class="faq-q">How long does delivery take?</span><span class="faq-knot" aria-hidden="true"></span></summary>
@@ -716,7 +733,7 @@
         </div>
       </div>
       <div class="hidden md:block md:col-span-5 overflow-hidden">
-        <img src="assets/img/saree-mustard.jpg" width="640" height="640" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+        <picture><source type="image/avif" srcset="assets/img/saree-mustard-480.avif 480w, assets/img/saree-mustard-640.avif 640w" sizes="(min-width: 1152px) 460px, (min-width: 768px) calc(41.67vw - 20px), 100vw"><source type="image/webp" srcset="assets/img/saree-mustard-480.webp 480w, assets/img/saree-mustard-640.webp 640w" sizes="(min-width: 1152px) 460px, (min-width: 768px) calc(41.67vw - 20px), 100vw"><img src="assets/img/saree-mustard-640.jpg" srcset="assets/img/saree-mustard-480.jpg 480w, assets/img/saree-mustard-640.jpg 640w" sizes="(min-width: 1152px) 460px, (min-width: 768px) calc(41.67vw - 20px), 100vw" width="640" height="640" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async"></picture>
       </div>
     </div>
   </div>
@@ -730,7 +747,7 @@
   <div class="mx-auto max-w-6xl px-6 pt-20 grid gap-16 md:grid-cols-12 md:gap-10 items-start">
     <div class="md:col-span-7">
       <span class="zari"></span>
-      <p class="mt-6 max-w-xl text-balance font-display text-2xl leading-[1.15] tracking-tight">Slow cloth, plainly sold, <span class="text-clay">from the towns that named it</span></p>
+      <p class="mt-6 max-w-xl text-balance font-display text-2xl leading-[1.15] tracking-tight">Slow cloth, plainly sold, <span class="text-clay">from the towns where it is woven</span></p>
       <p class="mt-6 max-w-md text-base leading-relaxed text-ink-2">Handwoven Chanderi and Maheshwari sarees from Madhya Pradesh, priced in full and followed to your door. Part of the Government's One District One Product initiative, and recognised as a startup by DPIIT, Ministry of Commerce and Industry, Government of India.</p>
     </div>
 

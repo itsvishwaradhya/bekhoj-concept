@@ -2,6 +2,7 @@
   "name": "bekhoj-concept",
   "private": true,
   "scripts": {
+    "images": "node scripts/build-images.mjs",
     "build:css": "tailwindcss -i src/styles.css -o assets/css/styles.css --minify",
     "test": "node tests/smoke.mjs",
     "vendor": "mkdir -p assets/js/vendor && cp node_modules/motion/dist/motion.js assets/js/vendor/motion-11.18.2.min.js"
@@ -10,6 +11,7 @@
     "@tailwindcss/cli": "4.3.5",
     "axe-core": "4.14.1",
     "motion": "11.18.2",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.5"
   }
 }
