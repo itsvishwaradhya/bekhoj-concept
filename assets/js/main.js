@@ -22,59 +22,24 @@
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var M = window.Motion;
   var ease = [0.22, 1, 0.36, 1];   // one easing curve for the whole page
+  var EASE_CSS = 'cubic-bezier(.22,1,.36,1)';
+  // The one entrance: a short fade-up. Plain Web Animations (no fill, no inline styles left behind), so the
+  // stylesheet keeps control of the element afterwards (the weave cards' picked/unpicked states depend on it).
+  // Opacity runs 160ms and the rise the full duration on purpose: the block is readable at once and settles
+  // gently, so a fast scroll never shows an empty band.
+  function fadeUp(el, rise, delay, ms) {
+    el.animate({ opacity: [0, 1] }, { duration: Math.min(ms, 160), delay: delay, easing: EASE_CSS, fill: 'backwards' });
+    el.animate({ transform: ['translateY(' + rise + 'px)', 'none'] }, { duration: ms, delay: delay, easing: EASE_CSS, fill: 'backwards' });
+  }
 
-  // Cursor: a clay knot at the pointer with a running stitch trailing behind it, like thread behind a needle.
-  // It opens into a ring over anything clickable, shows a label where one is set (data-cursor), and steps aside
-  // over text fields and the hero loupe. Mouse and trackpad only; touch, pens and reduced motion keep the system cursor.
-  if (!reduce && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    var NS = 'http://www.w3.org/2000/svg';
-    var cur = document.createElement('div');
-    cur.className = 'cur is-hidden'; cur.setAttribute('aria-hidden', 'true');
-    cur.innerHTML = '<span class="cur-knot"></span><span class="cur-label"></span>';
-    var trailSvg = document.createElementNS(NS, 'svg'), trailPath = document.createElementNS(NS, 'path');
-    trailSvg.setAttribute('class', 'cur-trail is-hidden'); trailSvg.setAttribute('aria-hidden', 'true');
-    trailSvg.appendChild(trailPath);
-    document.body.append(trailSvg, cur);
-    document.documentElement.classList.add('has-cursor');
-    var curLabel = cur.querySelector('.cur-label');
-    document.querySelectorAll('#sarees article > a').forEach(function (a) { a.setAttribute('data-cursor', 'View saree'); });
-    var tagCardEl = document.getElementById('tagCard');
-    if (tagCardEl) tagCardEl.setAttribute('data-cursor', 'Lay the thread');
-
-    var mx = 0, my = 0, pts = [], TRAIL = 18, looping = false;
-    var drawCursor = function () {
-      pts.unshift([mx, my]);
-      if (pts.length > TRAIL) pts.length = TRAIL;
-      cur.style.transform = 'translate3d(' + mx + 'px,' + my + 'px,0)';
-      var d = 'M' + Math.round(pts[0][0]) + ' ' + Math.round(pts[0][1]);
-      for (var i = 1; i < pts.length - 1; i++) {   // smooth the thread through the midpoints
-        d += 'Q' + Math.round(pts[i][0]) + ' ' + Math.round(pts[i][1]) + ' ' + Math.round((pts[i][0] + pts[i + 1][0]) / 2) + ' ' + Math.round((pts[i][1] + pts[i + 1][1]) / 2);
-      }
-      trailPath.setAttribute('d', d);
-      var tail = pts[pts.length - 1];
-      if (pts.length === TRAIL && Math.abs(tail[0] - mx) + Math.abs(tail[1] - my) < 0.5) { looping = false; return; }   // thread has caught up: rest
-      requestAnimationFrame(drawCursor);
-    };
-    var showCursor = function (on) { cur.classList.toggle('is-hidden', !on); trailSvg.classList.toggle('is-hidden', !on); };
-    document.addEventListener('mousemove', function (e) {
-      if (!pts.length) { mx = e.clientX; my = e.clientY; pts = [[mx, my]]; }   // re-entering: start the thread where the pointer is
-      mx = e.clientX; my = e.clientY;
-      showCursor(true);
-      if (!looping) { looping = true; requestAnimationFrame(drawCursor); }
-    }, { passive: true });
-    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) { showCursor(false); pts = []; } });
-    document.addEventListener('mousedown', function () { cur.classList.add('is-down'); });
-    document.addEventListener('mouseup', function () { cur.classList.remove('is-down'); });
-    document.addEventListener('mouseover', function (e) {
-      var el = e.target;
-      var off = el.closest('.hero-photo, input, textarea, select');
-      var lab = !off && el.closest('[data-cursor]');
-      var link = !off && !lab && el.closest('a, button, summary, label, [role="button"]');
-      cur.classList.toggle('is-off', !!off); trailSvg.classList.toggle('is-off', !!off);
-      cur.classList.toggle('has-label', !!lab);
-      cur.classList.toggle('is-link', !!link);
-      if (lab) curLabel.textContent = lab.getAttribute('data-cursor');
-    });
+  // Reveal one block: drop .rv, fade up unless asked not to, forget it. The only place .rv is removed.
+  var pending = [], io = null;
+  function reveal(el, animate) {
+    el.classList.remove('rv');
+    if (animate !== false && el.animate) fadeUp(el, 12, 0, 500);
+    var i = pending.indexOf(el);
+    if (i > -1) pending.splice(i, 1);
+    if (io) io.unobserve(el);
   }
 
   // Mobile menu (closes when a link inside it is chosen)
@@ -121,10 +86,7 @@
       cards.forEach(function (card) {
         var show = f === 'all' || card.getAttribute('data-weave') === f;
         card.hidden = !show;
-        if (show && M && !reduce) {
-          card.style.opacity = ''; card.style.transform = '';
-          M.animate(card, { opacity: [0, 1], transform: ['translateY(8px)', 'none'] }, { duration: 0.3, ease: ease });
-        }
+        if (show) reveal(card, !reduce);
       });
     });
   });
@@ -230,23 +192,7 @@
     hp.addEventListener('pointerleave', function () { hp.classList.remove('is-looking'); });
   }
 
-  // Footer: tassels of the pallu (built once, each sways a beat after its neighbour)
-  var fringe = document.getElementById('fringe');
-  if (fringe) {
-    var knot = '<rect x="10.5" y="0" width="7" height="9" rx="2" fill="#a9442a" stroke="none"/><path d="M10.5 4.5h7" stroke="#f2ece1" stroke-opacity=".5" stroke-width=".8"/>';
-    var fans = [
-      '<path d="M14 9Q9 32 6 57M14 9Q11 34 9 61M14 9Q13 30 12 55M14 9Q15 33 17 60M14 9Q19 31 20 56M14 9Q22 34 23 59"/>',
-      '<path d="M14 9Q8 30 5 54M14 9Q11 33 9 58M14 9Q13 34 12 61M14 9Q15 31 17 57M14 9Q19 34 21 60M14 9Q21 30 24 55"/>',
-      '<path d="M14 9Q10 33 7 59M14 9Q12 30 10 54M14 9Q13 33 13 60M14 9Q15 30 16 55M14 9Q18 34 19 61M14 9Q22 31 22 57"/>'
-    ];
-    var tassels = '';
-    for (var i = 0; i < 90; i++) {
-      tassels += '<span class="tassel" style="--i:' + i + '"><svg width="28" height="62" viewBox="0 0 28 62" fill="none" stroke="#a9442a" stroke-width="1.2" stroke-linecap="round">' + knot + fans[i % 3] + '</svg></span>';
-    }
-    fringe.innerHTML = tassels;
-  }
-
-  // Footer: the wordmark's lit patch follows the pointer (otherwise it drifts by itself)
+  // Footer: the wordmark's lit patch follows the pointer (it rests in the middle otherwise)
   var wmText = document.getElementById('wmText');
   if (wmText) {
     wmText.addEventListener('pointermove', function (e) {
@@ -291,20 +237,6 @@
     M.inView(document.getElementById('tagCard'), layThread, { margin: '0px 0px -15% 0px' });
     document.getElementById('tagCard').addEventListener('pointerenter', layThread);
   }
-
-  // Hero entrance: fades and rises a small stagger apart, as the loom intro rolls away (or at once if it was skipped)
-  var heroTag = document.querySelector('.tag');
-  var heroIn = function (d) {
-    M.animate(document.querySelectorAll('[data-hero]'), { opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { duration: 0.5, delay: M.stagger(0.08, { startDelay: d }), ease: ease });
-    if (heroTag) M.animate(heroTag, { opacity: [0, 1], transform: ['translateY(16px) rotate(-3deg)', 'translateY(0) rotate(-2deg)'] }, { duration: 0.7, delay: d + 0.5, ease: ease });
-  };
-  if (window.bkLoom && !window.bkLoom.done) {
-    window.addEventListener('bk:loomdone', function () {
-      document.querySelectorAll('[data-hero]').forEach(function (h) { h.style.opacity = '0'; });   // hidden while the cloth lifts
-      if (heroTag) heroTag.style.opacity = '0';
-      heroIn(0.25);
-    }, { once: true });
-  } else heroIn(0);
 
   // Story: the rail fills as you read, knots light, stitches draw, tally is struck, the year rolls into place
   var storyBody = document.querySelector('.story-body'), storyFill = document.getElementById('storyFill');
@@ -353,101 +285,77 @@
     M.inView(stepsEl, function () { stepsEl.classList.remove('weave-wait'); }, { margin: '0px 0px -15% 0px' });
   }
 
-  // Hero photo is woven in: alternate strips of cloth lift away, up then down, like the warp of a plain weave
-  if (hp) {
-    var STRIPS = 12;
-    for (var k = 0; k < STRIPS; k++) {
-      (function (k) {
-        var strip = document.createElement('span');
-        strip.setAttribute('aria-hidden', 'true');
-        strip.style.cssText = 'position:absolute;top:0;bottom:0;z-index:2;pointer-events:none;background:#f2ece1;left:' + (k * 100 / STRIPS) + '%;width:calc(' + (100 / STRIPS) + '% + 1px);transform-origin:50% ' + (k % 2 ? '100%' : '0%');
-        hp.appendChild(strip);
-        M.animate(strip, { transform: ['scaleY(1)', 'scaleY(0)'] }, { duration: 0.9, delay: 0.5 + (k % 2 ? 0.35 : 0) + k * 0.03, ease: ease })
-          .then(function () { strip.remove(); });
-      })(k);
-    }
+  // Hero choreography, one function: entrance stagger (CSS keyframes) and price count-up. It only runs when the
+  // loom intro was still covering the hero when this script ran; otherwise the hero is static and never hidden.
+  var heroItems = document.querySelectorAll('[data-hero]');
+  var loomWaiting = !!(window.bkLoom && !window.bkLoom.done);
+  var heroStarted = false;
+  function startHero() {
+    if (heroStarted) return; heroStarted = true;
+    var root = document.documentElement;
+    heroItems.forEach(function (h, n) { h.style.setProperty('--hi', n); });
+    root.classList.remove('hero-wait'); root.classList.add('hero-go');
+    document.querySelectorAll('[data-count]').forEach(function (el, n) {
+      var to = +el.getAttribute('data-count');
+      el.textContent = '\u20B90';
+      M.animate(0, to, {
+        duration: 1.2, delay: 0.6 + n * 0.1, ease: ease,
+        onUpdate: function (v) { el.textContent = '\u20B9' + Math.round(v).toLocaleString('en-IN'); },
+        onComplete: function () { el.textContent = '\u20B9' + to.toLocaleString('en-IN'); }
+      });
+    });
   }
-
-  // Starting prices count up once the cloth has arrived
-  document.querySelectorAll('[data-count]').forEach(function (el, n) {
-    var to = +el.getAttribute('data-count');
-    el.textContent = '\u20B90';
-    M.animate(0, to, {
-      duration: 1.5, delay: 0.9 + n * 0.12, ease: ease,
-      onUpdate: function (v) { el.textContent = '\u20B9' + Math.round(v).toLocaleString('en-IN'); },
-      onComplete: function () { el.textContent = '\u20B9' + to.toLocaleString('en-IN'); }
-    });
-  });
-
-  // Scroll reveal: each block below the hero fades and rises once as it enters the view.
-  // Grid and list children get a small stagger so a row arrives left to right.
-  var heroSection = document.querySelector('[data-hero]').closest('section');
-  var footer = document.querySelector('body > footer');
-  var sections = Array.prototype.filter.call(document.querySelectorAll('main > section, body > footer'), function (s) { return s !== heroSection; });
-  var reveals = [];
-  sections.forEach(function (s) {
-    var box = s.children.length === 1 && /^(DIV|UL)$/.test(s.firstElementChild.tagName) ? s.firstElementChild : s;
-    Array.prototype.forEach.call(box.children, function (child) {
-      if (/\bgrid\b/.test(child.className) && child.children.length > 1) {
-        Array.prototype.forEach.call(child.children, function (c, i) { reveals.push({ el: c, delay: (i % 4) * 0.08 }); });
-      } else {
-        reveals.push({ el: child, delay: 0 });
-      }
-    });
-  });
+  if (loomWaiting) { window.bkLoom.heroOwned = true; window.addEventListener('bk:loomdone', startHero, { once: true }); }
 
   // The zari rule is laid down like a thread: it draws left to right instead of fading
-  reveals = reveals.filter(function (r) { return !r.el.classList.contains('zari'); });
   document.querySelectorAll('main .zari, footer .zari').forEach(function (z) {
-    z.style.transformOrigin = 'left center';
-    z.style.transform = 'scaleX(0)';
+    if (z.getBoundingClientRect().top <= window.innerHeight) return;   // already in view: leave it drawn
+    z.classList.add('zari-wait');
     M.inView(z, function () {
-      M.animate(z, { transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: 0.8, delay: 0.1, ease: ease })
-        .then(function () { z.style.transform = ''; });
+      z.classList.remove('zari-wait');
+      z.animate({ transform: ['scaleX(0)', 'none'] }, { duration: 800, delay: 100, easing: EASE_CSS, fill: 'backwards' });
     }, { margin: '0px 0px -10% 0px' });
   });
 
-  // Headings are drawn across like a shuttle passing: a wipe from left to right
-  var HIDE_H = 'inset(-10% 100% -10% 0)', SHOW_H = 'inset(-10% -2% -10% 0)';
+  // Scroll reveal: one fade-up per block as it arrives. Content is visible by default; only blocks more than
+  // 100px below the viewport at load are hidden (class rv), so a fast scroll or a failed script never leaves a gap.
+  var heroSection = document.querySelector('[data-hero]').closest('section');
+  var sections = Array.prototype.filter.call(document.querySelectorAll('main > section, body > footer'), function (s) { return s !== heroSection; });
+  var revealEls = [];
   sections.forEach(function (s) {
-    s.querySelectorAll('h2').forEach(function (h) {
-      h.style.clipPath = HIDE_H;
-      M.inView(h, function () {
-        M.animate(h, { clipPath: [HIDE_H, SHOW_H] }, { duration: 1, delay: 0.2, ease: ease })
-          .then(function () { h.style.clipPath = ''; });
-      }, { margin: '0px 0px -10% 0px' });
+    var box = s.children.length === 1 && /^(DIV|UL)$/.test(s.firstElementChild.tagName) ? s.firstElementChild : s;
+    Array.prototype.forEach.call(box.children, function (child) {
+      if (child.classList.contains('zari')) return;
+      if (/\bgrid\b/.test(child.className) && child.children.length > 1) {
+        Array.prototype.forEach.call(child.children, function (c) { revealEls.push({ el: c }); });
+      } else {
+        revealEls.push({ el: child });
+      }
     });
   });
-
-  // Photo frames unroll top to bottom, like cloth being unfolded
-  var HIDE_F = 'inset(0 0 100% 0)', SHOW_F = 'inset(0 0 0% 0)';
-  sections.forEach(function (s) {
-    s.querySelectorAll('.overflow-hidden').forEach(function (f) {
-      if (!f.querySelector('img')) return;
-      var owner = reveals.filter(function (r) { return r.el === f || r.el.contains(f); })[0];
-      f.style.clipPath = HIDE_F;
-      M.inView(f, function () {
-        M.animate(f, { clipPath: [HIDE_F, SHOW_F] }, { duration: 1, delay: (owner ? owner.delay : 0) + 0.1, ease: ease })
-          .then(function () { f.style.clipPath = ''; });
-      }, { margin: '0px 0px -10% 0px' });
+  // Blocks leave .rv as soon as any part of them is in the viewport. Two triggers share reveal():
+  // the scroll check (rAF-throttled; the only path that knows about long jumps) and an IntersectionObserver
+  // backstop for content that enters the viewport without scrolling (filter chips, a taller window, FAQ collapse).
+  var vh = window.innerHeight, revealY = window.scrollY, ticking2 = false;
+  io = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) reveal(e.target, true); });
+  }) : null;
+  revealEls.forEach(function (r) {
+    if (r.el.getBoundingClientRect().top > vh + 100) { r.el.classList.add('rv'); pending.push(r.el); if (io) io.observe(r.el); }
+  });
+  var revealTick = function () {
+    ticking2 = false;
+    // Long jumps happen on instant moves (scrollbar drag, scroll restoration, anchors without smooth scrolling): show at once.
+    var jump = Math.abs(window.scrollY - revealY) > window.innerHeight * 0.6;
+    revealY = window.scrollY;
+    var h = window.innerHeight;
+    var hit = pending.filter(function (el) {   // read every rect first ...
+      var b = el.getBoundingClientRect();
+      return !(b.bottom < 0 || b.top >= h || !el.getClientRects().length);
     });
-  });
-
-  reveals.forEach(function (r) {
-    r.el.style.opacity = '0';
-    r.el.style.transform = 'translateY(24px)';
-    M.inView(r.el, function () {
-      M.animate(r.el, { opacity: [0, 1], transform: ['translateY(24px)', 'translateY(0px)'] }, { duration: 0.6, delay: r.delay, ease: ease })
-        .then(function () { r.el.style.opacity = ''; r.el.style.transform = ''; });
-    }, { margin: r.el.parentElement === footer ? '0px' : '0px 0px -10% 0px' });  // footer items sit at the page end, so they can't clear a 10% margin
-  });
-
-  // Photos drift slightly slower than the page inside their frames
-  document.querySelectorAll('main .overflow-hidden > img').forEach(function (img) {
-    if (heroSection.contains(img) || !M.scroll) return;
-    M.scroll(
-      M.animate(img, { transform: ['translateY(-5%) scale(1.12)', 'translateY(5%) scale(1.12)'] }, { ease: 'linear' }),
-      { target: img.parentElement, offset: ['start end', 'end start'] }
-    );
-  });
+    hit.forEach(function (el) { reveal(el, !jump); });   // ... then write
+    if (!pending.length) window.removeEventListener('scroll', onRevealScroll);
+  };
+  var onRevealScroll = function () { if (!ticking2) { ticking2 = true; requestAnimationFrame(revealTick); } };
+  if (pending.length) window.addEventListener('scroll', onRevealScroll, { passive: true });
 })();

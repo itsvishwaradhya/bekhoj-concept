@@ -71,7 +71,25 @@ check('T2 loom CSS stays inline', /<style>[\s\S]*\.loom[\s\S]*<\/style>/.test(ht
 check('T2 no undefined arrow-nudge / hang-col classes', !/arrow-nudge|hang-col/.test(html));
 // Layout baseline recorded from the pre-change page (d2f8c2c, Tailwind browser build), 1440x900, reduced motion.
 const LAYOUT_BASELINE = { '#sarees': 1196, '#weaves': 2771, '#story': 4492, '#help': 5322, '#faq': 6272, '#cta': 7318, footer: 7874 };
-const LAYOUT_TOLERANCE = 0.02;
+const LAYOUT_TOLERANCE = 0.05; // widened from 2% in T5 (type scale changes shift section heights)
+
+// ---- T5: tokens (static) ----
+{
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
+  const theme = (css.match(/@theme\s*{([\s\S]*?)\n}/) || [])[1] || '';
+  const cols = Object.fromEntries([...theme.matchAll(/--color-([\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
+  const want = { paper: '#faf7f1', sand: '#f2ece1', ink: '#2a221b', 'ink-2': '#5b5047', 'ink-3': '#6e6258', clay: '#a9442a', 'clay-light': '#e59a82', line: 'rgb(42 34 27 / 0.12)', 'line-strong': '#857c74' };
+  check('T5 @theme has exactly the design-direction colour tokens', JSON.stringify(cols, Object.keys(want).sort()) === JSON.stringify(want, Object.keys(want).sort()) && Object.keys(cols).length === Object.keys(want).length, JSON.stringify(cols));
+  const ts = Object.fromEntries([...theme.matchAll(/--text-(xs|sm|base|lg|xl|2xl|3xl|4xl|5xl):\s*(\d+)px;/g)].map(m => [m[1], +m[2]]));
+  check('T5 @theme --text-* scale 12/14/16/18/22/28/36/48/60', JSON.stringify(ts) === JSON.stringify({ xs: 12, sm: 14, base: 16, lg: 18, xl: 22, '2xl': 28, '3xl': 36, '4xl': 48, '5xl': 60 }), JSON.stringify(ts));
+  check('T5 no text-ink/NN tints or arbitrary text sizes left in markup or JS',
+    !/text-ink\/\d+|text-\[\d/.test(html + fs.readFileSync(path.join(ROOT, 'assets/js/main.js'), 'utf8')));
+  const fl = [...html.matchAll(/<link href="(https:\/\/fonts\.googleapis\.com\/css2[^"]+)"/g)].map(m => decodeURIComponent(m[1]));
+  const tiro = fl.find(u => /Tiro/.test(u)) || '', main = fl.find(u => /Fraunces/.test(u)) || '';
+  check('T5 Google Fonts: Tiro request is a &text= subset of the Hindi wordmark; Fraunces/DM Sans request has only used axes',
+    /&text=भारत एक खोज&/.test(tiro) && !/text=/.test(main) && /DM\+Sans:wght@400;500&/.test(main) && /Fraunces:ital,opsz,wght@0,9\.\.144,400;0,9\.\.144,500;1,9\.\.144,400&/.test(main), fl.join(' || '));
+  check('T5 axe-core pinned exactly as devDependency', /^\d+\.\d+\.\d+$/.test(pkgDev['axe-core'] || ''), String(pkgDev['axe-core']));
+}
 
 // ---- per-profile browser checks ----
 for (const prof of PROFILES) {
@@ -111,6 +129,63 @@ for (const prof of PROFILES) {
   const broken = await page.$$eval('img', els => els.filter(i => i.getClientRects().length > 0 && !(i.complete && i.naturalWidth > 0)).map(i => i.getAttribute('src')));
   // (images in display:none containers, e.g. the CTA photo on mobile, are never fetched by lazy loading, so they are excluded)
   check(`T1 [${prof.label}] every img complete with naturalWidth > 0 after scrolling`, broken.length === 0, broken.join());
+  // ---- T5: tokens, contrast, type scale ----
+  {
+    const total5 = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < total5 + 600; y += 500) { await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), y); await page.waitForTimeout(60); }
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(400);
+    await page.addScriptTag({ path: path.join(ROOT, 'node_modules/axe-core/axe.min.js') });
+    await page.addStyleTag({ content: '*,*::before,*::after{background-image:none!important}' });
+    const axeRes = await page.evaluate(() => axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } }));
+    const bad = axeRes.violations.flatMap(v => v.nodes.map(n => `${n.target.join(' ')} :: ${(n.any[0] || {}).message || ''}`.slice(0, 200)));
+    check(`T5 [${prof.label}] axe color-contrast: 0 violations`, bad.length === 0, `${bad.length}: ${bad.slice(0, 6).join(' | ')}`);
+    const ctl = await page.evaluate(() => {
+      const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+      const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const bg = getComputedStyle(document.body).backgroundColor;
+      const els = [...document.querySelectorAll('.chip[aria-pressed="false"], #faqSearch, a.rounded-\\[10px\\].border:not([class*="border-paper"]):not([class*="bg-"])')];
+      return { n: els.length, items: els.map(e => { const cs = getComputedStyle(e); return { c: cs.borderTopColor, w: cs.borderTopWidth, ratio: cr(cs.borderTopColor, bg), cls: e.className.slice(0, 40) }; }) };
+    });
+    const weak = ctl.items.filter(i => i.c !== 'rgb(133, 124, 116)' || i.ratio < 3 || i.w === '0px');
+    check(`T5 [${prof.label}] chips, FAQ search, outline buttons use --color-line-strong with >= 3:1`, ctl.n >= 9 && weak.length === 0, JSON.stringify(weak.slice(0, 3)) + ' n=' + ctl.n);
+    const sizes = await page.evaluate(() => {
+      const ok = new Set([12, 14, 16, 18, 22, 28, 36, 48, 60]);
+      const out = [], seen = new Set();
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walker.nextNode())) {
+        if (!n.textContent.trim()) continue;
+        const el = n.parentElement;
+        if (!el || el.closest('svg, [aria-hidden="true"], script, style, noscript, footer .wm-text, .wm-text, .loom')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const fs = parseFloat(cs.fontSize);
+        if (!ok.has(fs) && !seen.has(el)) { seen.add(el); out.push(`${fs}px ${el.tagName}.${String(el.className).slice(0, 30)} "${n.textContent.trim().slice(0, 20)}"`); }
+      }
+      const h1 = parseFloat(getComputedStyle(document.querySelector('h1')).fontSize);
+      const px = e => parseFloat(getComputedStyle(e).fontSize);
+      const h2s = [...document.querySelectorAll('h2')].filter(e => e.getClientRects().length);
+      const cta = document.querySelector('#cta h2');
+      const h3s = [...document.querySelectorAll('h3')].filter(e => e.getClientRects().length);
+      return { out, h1, cta: px(cta), h2: h2s.filter(e => e !== cta).map(px), h3: h3s.map(px) };
+    });
+    const wantH1 = prof.opts.isMobile ? 36 : 60;
+    check(`T5 [${prof.label}] every visible text size in {12,14,16,18,22,28,36,48,60}px, none < 12px`, sizes.out.length === 0, sizes.out.slice(0, 8).join(' | '));
+    check(`T5 [${prof.label}] H1 is ${wantH1}px`, sizes.h1 === wantH1, String(sizes.h1));
+    const wantH2 = prof.opts.isMobile ? 28 : 36, wantCta = prof.opts.isMobile ? 36 : 48;
+    check(`T5 [${prof.label}] section H2s are ${wantH2}px, CTA H2 is ${wantCta}px`, sizes.h2.length >= 6 && sizes.h2.every(v => v === wantH2) && sizes.cta === wantCta, JSON.stringify({ h2: sizes.h2, cta: sizes.cta }));
+    check(`T5 [${prof.label}] every H3 is smaller than the H2s`, sizes.h3.length >= 3 && sizes.h3.every(v => v < wantH2), JSON.stringify(sizes.h3));
+    await page.evaluate(() => document.querySelector('#weaves [data-occ]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('#weaves [data-occ]');
+    await page.waitForTimeout(900);
+    const axePick = await page.evaluate(() => axe.run(document.getElementById('weaves'), { runOnly: { type: 'rule', values: ['color-contrast'] } }));
+    const badPick = axePick.violations.flatMap(v => v.nodes.map(n => `${n.target.join(' ')} :: ${(n.any[0] || {}).message || ''}`.slice(0, 200)));
+    check(`T5 [${prof.label}] axe color-contrast after picking an occasion (dimmed weave card): 0 violations`, badPick.length === 0, `${badPick.length}: ${badPick.slice(0, 4).join(' | ')}`);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const fonts = await page.evaluate(async () => { await document.fonts.ready; return { f: document.fonts.check('400 20px Fraunces'), d: document.fonts.check('400 16px "DM Sans"'), t: document.fonts.check('400 20px "Tiro Devanagari Hindi"', 'भारत एक खोज') }; });
+    check(`T5 [${prof.label}] document.fonts.check: Fraunces, DM Sans, Tiro`, fonts.f && fonts.d && fonts.t, JSON.stringify(fonts));
+  }
   // ---- T3: self-hosted JS, no Lenis, interactions ----
   const allowedHosts = new Set([new URL(BASE).host, 'fonts.googleapis.com', 'fonts.gstatic.com']);
   const badHosts = [...hosts].filter(h => !allowedHosts.has(h));
@@ -265,6 +340,481 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       check('T4 [number 919999999999] number visible in help card and footer',
         r.nums.some(n => n.inHelp && n.shown && /919999999999/.test(n.text)) && r.nums.some(n => n.inFooter && n.shown && /919999999999/.test(n.text)), JSON.stringify(r.nums));
     }
+    await ctx.close();
+  }
+}
+
+// ---- T6: short, once-per-session, skippable loom intro ----
+{
+  const mainJs = fs.readFileSync(path.join(ROOT, 'assets/js/main.js'), 'utf8');
+  check('T6 main.js has a single startHero() driven by bk:loomdone; hero strips removed',
+    (mainJs.match(/function startHero\b/g) || []).length === 1 && (mainJs.match(/'bk:loomdone'/g) || []).length === 1 && !/STRIPS/.test(mainJs));
+  check('T6 loom stores once-per-session flag in sessionStorage inside try/catch',
+    /try \{[^}]*sessionStorage\.getItem\('bk:woven'\)[^}]*sessionStorage\.setItem\('bk:woven'[^}]*\} catch/.test(html));
+  // records, relative to navigation start: when .loom is attached/removed, when bk:loomdone fires, the first
+  // change to a [data-count] text, and whether the overlay was ever attached
+  const probe = () => {
+    const T = window.__t = { attached: null, removed: null, done: null, countChange: null, seen: false, inertSeen: false };
+    window.addEventListener('bk:loomdone', () => { T.done = performance.now(); });
+    new MutationObserver(ms => {
+      for (const m of ms) {
+        m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('loom')) { T.seen = true; T.attached = performance.now(); } });
+        m.removedNodes.forEach(n => { if (n.nodeType === 1 && n.classList.contains('loom')) T.removed = performance.now(); });
+        if (m.type === 'attributes' && m.attributeName === 'inert') T.inertSeen = true;
+        if (T.countChange === null && m.type !== 'attributes' && document.readyState !== 'loading') {
+          const el = (m.target.nodeType === 1 ? m.target : m.target.parentElement);
+          if (el && el.closest && el.closest('[data-count]')) T.countChange = performance.now();
+        }
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['inert'] });
+  };
+  const until = (page, fn, ms = 5000) => page.waitForFunction(fn, null, { timeout: ms, polling: 25 }).then(() => true, () => false);
+
+  // first visit, desktop
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.route(CDN, r => r.abort());
+    await ctx.addInitScript(probe);
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    const behindInert = await until(page, () => ['main', 'header', 'footer'].every(t => document.querySelector(t) && document.querySelector(t).hasAttribute('inert')), 1500);
+    const early = await page.evaluate(() => {
+      const L = document.querySelector('.loom'), b = L && L.querySelector('button.loom-skip');
+      return { loom: !!L, skip: !!b, skipText: b && b.textContent.trim(), overlayInert: !!(L && L.closest('[inert]')) };
+    });
+    check('T6 [desktop] during intro main, header and footer are inert (overlay is not)', behindInert && early.loom && !early.overlayInert, JSON.stringify(early));
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const a = document.activeElement, r = a && a.getBoundingClientRect(), cs = a && getComputedStyle(a);
+      return { cls: a && a.className, text: a && a.textContent.trim(), w: r && r.width, h: r && r.height, vis: !!a && cs.visibility !== 'hidden' && !!a.closest('.loom'), focusVisible: !!a && a.matches(':focus-visible') };
+    });
+    check('T6 [desktop] first Tab focuses a visible "Skip intro" button inside the overlay',
+      focus.cls === 'loom-skip' && focus.text === 'Skip intro' && focus.w > 40 && focus.h > 20 && focus.vis && focus.focusVisible, JSON.stringify(focus));
+    // the intro must run to completion unaided from here (Tab does not skip it)
+    const gone = await until(page, () => !document.querySelector('.loom') && window.__t.removed !== null, 3000);
+    const t = await page.evaluate(() => window.__t);
+    const h1 = await until(page, () => parseFloat(getComputedStyle(document.querySelector('h1')).opacity) === 1, 2500);
+    const h1At = await page.evaluate(() => performance.now());
+    check('T6 [desktop] .loom removed from the DOM within 2.0s of navigation start', gone && t.removed < 2000, JSON.stringify(t));
+    check('T6 [desktop] hero H1 opacity 1 by 2.4s', h1 && h1At < 2400 + 60 && parseFloat(await page.evaluate(() => getComputedStyle(document.querySelector('h1')).opacity)) === 1, `h1 at ${Math.round(h1At)}ms`);
+    const after = await page.evaluate(() => ({ inert: document.querySelectorAll('[inert]').length, weaving: document.documentElement.classList.contains('is-weaving') }));
+    check('T6 [desktop] inert and scroll lock removed after the intro', after.inert === 0 && !after.weaving, JSON.stringify(after));
+    await page.waitForTimeout(1800);   // let the count-up finish
+    const t2 = await page.evaluate(() => ({ w: window.__t, counts: [...document.querySelectorAll('[data-count]')].map(e => e.textContent) }));
+    check('T6 [desktop] count-up first changes text after bk:loomdone', t2.w.done !== null && t2.w.countChange !== null && t2.w.countChange >= t2.w.done, JSON.stringify(t2.w));
+    check('T6 [desktop] count-up ends on the real prices', JSON.stringify(t2.counts) === JSON.stringify(['₹2,500', '₹3,799']), JSON.stringify(t2.counts));
+    console.log(`INFO  T6 timings (desktop): loom attached ${Math.round(t.attached)}ms, bk:loomdone ${Math.round(t.done)}ms, loom removed ${Math.round(t.removed)}ms, H1 opaque by ${Math.round(h1At)}ms`);
+    // reload in the same context: never attached again
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(1200);
+    check('T6 [desktop] reload in same session: overlay never attached', await page.evaluate(() => window.__t.seen === false && !document.querySelector('.loom') && !window.__t.inertSeen));
+    const h1r = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('h1')).opacity));
+    check('T6 [desktop] reload: hero still enters and ends visible', h1r === 1, String(h1r));
+    // back/forward
+    await page.goto(BASE + '/assets/js/config.js');
+    await page.goBack({ waitUntil: 'load' });
+    await page.waitForTimeout(1200);
+    check('T6 [desktop] back/forward in same session: overlay never attached', await page.evaluate(() => window.__t.seen === false && !document.querySelector('.loom')));
+    check('T6 [desktop] no page errors', errs.length === 0, errs.join());
+    await ctx.close();
+  }
+  // does not wait for window.load: stall the hero photo for 4s
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.route(CDN, r => r.abort());
+    await ctx.route('**/assets/img/saree-purple.jpg', async r => { await new Promise(x => setTimeout(x, 4000)); r.continue().catch(() => {}); });
+    await ctx.addInitScript(probe);
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'commit' });
+    const gone = await until(page, () => window.__t && window.__t.removed !== null, 3500);
+    const st = await page.evaluate(() => ({ t: window.__t, loaded: document.readyState === 'complete' }));
+    check('T6 intro does not wait for window.load (removed < 2.0s while hero photo is stalled)', gone && !st.loaded && st.t.removed < 2000, JSON.stringify(st));
+    await ctx.close();
+  }
+  // any key, wheel, touchstart or click starts the exit within 100ms; focus Skip with Enter
+  const exitProbe = () => {
+    window.__x = { in: null, out: null };
+    for (const ev of ['keydown', 'wheel', 'touchstart', 'click']) window.addEventListener(ev, () => { if (window.__x.out === null) window.__x.in = performance.now(); }, true);
+    new MutationObserver(() => { const L = document.querySelector('.loom'); if (L && L.classList.contains('is-leaving') && window.__x.out === null) window.__x.out = performance.now(); })
+      .observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+  };
+  const inputs = {
+    key: async pg => { await pg.keyboard.press('a'); },
+    // Playwright's real wheel/tap take ~0.8s to return, longer than the intro itself, so dispatch these in-page
+    wheel: async pg => { await pg.evaluate(() => window.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }))); },
+    click: async pg => { await pg.mouse.click(300, 300); },
+    'skip button (Tab, Enter)': async pg => { await pg.keyboard.press('Tab'); await pg.keyboard.press('Enter'); },
+    touchstart: null,
+  };
+  for (const [name, act] of Object.entries(inputs)) {
+    const touch = name === 'touchstart';
+    let ok = false, x = null, dt = NaN;
+    for (let attempt = 0; attempt < 3 && !(ok && dt >= 0); attempt++) {   // retry if the intro ended by itself before our input landed
+      const ctx = await browser.newContext(touch ? { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+      await ctx.route(CDN, r => r.abort());
+      await ctx.addInitScript(exitProbe);
+      const page = await ctx.newPage();
+      await page.mouse.move(300, 300);
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await until(page, () => document.querySelector('.loom') && !document.querySelector('.loom').classList.contains('is-leaving'), 1500);
+      if (touch) await page.evaluate(() => document.body.dispatchEvent(new Event('touchstart', { bubbles: true }))); else await act(page);
+      ok = await until(page, () => window.__x.out !== null, 1500);
+      x = await page.evaluate(() => window.__x);
+      dt = x.out - x.in;
+      await ctx.close();
+    }
+    check(`T6 [${touch ? 'mobile' : 'desktop'}] ${name} starts the exit within 100ms`, ok && dt >= 0 && dt < 100, `${Math.round(dt)}ms ${JSON.stringify(x)}`);
+  }
+  // review fixes (VIS-7): real input, polled with deadlines
+  const freshIntro = async (opts, init) => {
+    const ctx = await browser.newContext(opts);
+    await ctx.route(CDN, r => r.abort());
+    if (init) await ctx.addInitScript(init);
+    const page = await ctx.newPage();
+    return { ctx, page };
+  };
+  const introUp = page => until(page, () => { const L = document.querySelector('.loom'); return L && !L.classList.contains('is-leaving'); }, 1500);
+  // a real tap on the overlay must not fall through to the link underneath
+  {
+    let r = null;
+    for (let attempt = 0; attempt < 4 && !(r && r.during); attempt++) {   // retry if the intro ended before the tap landed
+      const { ctx, page } = await freshIntro({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true }, () => {
+        window.__tap = { during: false, linkClicks: 0 };
+        window.addEventListener('touchstart', () => { if (document.querySelector('.loom:not(.is-leaving)')) window.__tap.during = true; }, true);
+        document.addEventListener('DOMContentLoaded', () => {
+          const a = document.querySelector('header a');
+          a.addEventListener('click', e => { window.__tap.linkClicks++; e.preventDefault(); });
+        });
+      });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      const box = await page.evaluate(() => { const b = document.querySelector('header a').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+      const url0 = page.url();
+      await page.touchscreen.tap(box.x, box.y);
+      await until(page, () => !document.querySelector('.loom'), 3000);
+      await page.waitForTimeout(800);   // past the 700ms click guard
+      r = await page.evaluate(() => window.__tap);
+      r.sameUrl = page.url() === url0;
+      await ctx.close();
+    }
+    check('T6 [mobile] real tap on the overlay over the header logo does not click the link (URL unchanged)', r.during && r.linkClicks === 0 && r.sameUrl, JSON.stringify(r));
+  }
+  // Space during the intro skips it but does not scroll the page
+  {
+    let r = null;
+    for (let attempt = 0; attempt < 3 && !(r && r.during); attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      await page.keyboard.press('Space');
+      const during = !!(await page.evaluate(() => document.querySelector('.loom.is-leaving, .loom')));
+      await until(page, () => !document.querySelector('.loom'), 2000);
+      await page.waitForTimeout(300);
+      r = { during, scrollY: await page.evaluate(() => scrollY) };
+      await ctx.close();
+    }
+    check('T6 [desktop] Space during the intro skips it and scrollY stays 0', r.during && r.scrollY === 0, JSON.stringify(r));
+  }
+  // mouse click on the Skip button starts the exit; keyboard skip hands focus to <main>; SR wording
+  {
+    let ok = false, x = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } }, exitProbe);
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      const sr = await page.evaluate(() => { const L = document.querySelector('.loom'); return L && { role: L.getAttribute('role'), label: L.getAttribute('aria-label'), inHidden: L.querySelector('.loom-in').getAttribute('aria-hidden'), marqueeInert: document.querySelector('.marquee').hasAttribute('inert') }; });
+      if (sr) check('T6 overlay is not a status region, art is aria-hidden, trust/marquee band is inert behind it',
+        sr.role === null && sr.label === null && sr.inHidden === 'true' && sr.marqueeInert, JSON.stringify(sr));
+      await page.evaluate(() => { const b = document.querySelector('.loom-skip'); b.focus(); });   // the visually-hidden button is only reachable by focus; click it where it sits
+      const pt = await page.evaluate(() => { const r = document.querySelector('.loom-skip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await page.mouse.click(pt.x, pt.y);
+      ok = await until(page, () => window.__x.out !== null, 1500);
+      x = await page.evaluate(() => window.__x);
+      await ctx.close();
+    }
+    check('T6 [desktop] mouse click on the Skip button starts the exit', ok && x.out - x.in >= 0 && x.out - x.in < 100, JSON.stringify(x));
+  }
+  {
+    let r = null;
+    for (let attempt = 0; attempt < 3 && !(r && r.during); attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      await page.keyboard.press('Tab');
+      const during = await page.evaluate(() => document.activeElement.className === 'loom-skip' && !!document.querySelector('.loom:not(.is-leaving)'));
+      await page.keyboard.press('Enter');
+      await until(page, () => !document.querySelector('.loom'), 2000);
+      r = { during, tag: await page.evaluate(() => document.activeElement.tagName), scrollY: await page.evaluate(() => scrollY) };
+      await ctx.close();
+    }
+    check('T6 [desktop] after keyboard skip focus moves to <main> and the page has not scrolled', r.during && r.tag === 'MAIN' && r.scrollY === 0, JSON.stringify(r));
+  }
+  {
+    // Tab then Space on the Skip button: the page must not scroll and focus must land on <main>
+    let r = null;
+    for (let attempt = 0; attempt < 3 && !(r && r.during); attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await introUp(page);
+      await page.keyboard.press('Tab');
+      const during = await page.evaluate(() => document.activeElement.className === 'loom-skip' && !!document.querySelector('.loom:not(.is-leaving)'));
+      await page.keyboard.press('Space');
+      await until(page, () => !document.querySelector('.loom'), 2000);
+      await page.waitForTimeout(300);   // give a stray smooth scroll time to show itself
+      r = { during, tag: await page.evaluate(() => document.activeElement.tagName), scrollY: await page.evaluate(() => scrollY) };
+      await ctx.close();
+    }
+    check('T6 [desktop] Tab then Space on Skip leaves scrollY 0 and focus on <main>', r.during && r.tag === 'MAIN' && r.scrollY === 0, JSON.stringify(r));
+  }
+  {
+    // a click on the header logo ~80ms into a timer-driven exit is absorbed by the overlay
+    let r = null;
+    for (let attempt = 0; attempt < 3 && !(r && r.timer); attempt++) {
+      const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } }, () => {
+        window.__c = { input: false, leaving: null };
+        for (const ev of ['keydown', 'wheel', 'touchstart', 'click']) window.addEventListener(ev, () => { window.__c.input = true; }, true);
+        new MutationObserver(() => { const L = document.querySelector('.loom'); if (L && L.classList.contains('is-leaving') && window.__c.leaving === null) window.__c.leaving = performance.now(); })
+          .observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      });
+      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+      await until(page, () => window.__c.leaving !== null, 3000);
+      await page.waitForTimeout(80);
+      const pt = await page.evaluate(() => { const r = document.querySelector('header a[aria-label]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      const before = page.url();
+      await page.mouse.click(pt.x, pt.y);
+      await until(page, () => !document.querySelector('.loom'), 2000);
+      await page.waitForTimeout(300);
+      r = { timer: await page.evaluate(() => window.__c.leaving !== null), urlSame: page.url() === before, url: page.url() };
+      await ctx.close();
+    }
+    check('T6 [desktop] click on the header logo during a timer-driven exit leaves the URL unchanged', r.timer && r.urlSame, JSON.stringify(r));
+  }
+  // no hero flash when no intro covered it: reload, sample H1 opacity every frame
+  {
+    const { ctx, page } = await freshIntro({ viewport: { width: 1440, height: 900 } }, () => {
+      const S = window.__s = { min: 1, n: 0, prices: [], text: null };
+      let t0 = null;
+      (function tick(t) {
+        if (t0 === null) t0 = t;
+        const h = document.querySelector('h1');
+        if (h) { S.min = Math.min(S.min, parseFloat(getComputedStyle(h).opacity)); S.n++; }
+        if (document.querySelector('[data-count]') && !S.text) S.text = [...document.querySelectorAll('[data-count]')].map(e => e.textContent);
+        if (t - t0 < 1500) requestAnimationFrame(tick);
+      })(performance.now());
+    });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until(page, () => !document.querySelector('.loom'), 3000);
+    await page.evaluate(() => { sessionStorage.getItem('bk:woven') || sessionStorage.setItem('bk:woven', '1'); });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await until(page, () => window.__s.n > 0, 2000);
+    await page.waitForTimeout(1600);   // the sampler runs for 1.5s; this is its window, not a readiness wait
+    const s = await page.evaluate(() => window.__s);
+    check('T6 [desktop] reload: H1 opacity never drops below 0.99 and prices show their final values at once',
+      s.n > 10 && s.min >= 0.99 && JSON.stringify(s.text) === JSON.stringify(['₹2,500', '₹3,799']), JSON.stringify(s));
+    await ctx.close();
+  }
+  // reduced motion: no overlay, hero visible at first paint, nothing inert
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await ctx.route(CDN, r => r.abort());
+    await ctx.addInitScript(probe);
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    const first = await page.evaluate(() => ({ h1: parseFloat(getComputedStyle(document.querySelector('h1')).opacity), loom: !!document.querySelector('.loom'), inert: document.querySelectorAll('[inert]').length }));
+    await page.waitForTimeout(1500);
+    const later = await page.evaluate(() => ({ seen: window.__t.seen, inertSeen: window.__t.inertSeen, inert: document.querySelectorAll('[inert]').length, h1: parseFloat(getComputedStyle(document.querySelector('h1')).opacity) }));
+    check('T6 [reduced motion] no overlay, hero visible at first paint, nothing inert',
+      first.h1 === 1 && !first.loom && first.inert === 0 && !later.seen && !later.inertSeen && later.inert === 0 && later.h1 === 1, JSON.stringify({ first, later }));
+    await ctx.close();
+  }
+}
+
+// ---- T7: motion budget, native cursor, reveal never hides content, static fringe ----
+{
+  const js = fs.readFileSync(path.join(ROOT, 'assets/js/main.js'), 'utf8');
+  const css7 = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
+  check('T7 cursor, tassel builder, wordmark sweep, heading wipe, image unroll and parallax code removed',
+    !/cur-trail|cur-knot|has-cursor|data-cursor|tassel|clipPath|scale\(1\.12\)|wm-sweep|HIDE_H|HIDE_F/.test(js)
+    && !/\.cur\b|\.cur-|has-cursor|cursor:\s*none|spin-slow|@keyframes (swing|sway|wm-sweep|stitch-run)|\.tassel/.test(css7));
+  // The marquee (.notice) is the one infinite animation left; T8 removes it and this exemption with it.
+  const infiniteRules = [...css7.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)].map(m => m[1].trim());
+  const infiniteInHtml = (html.match(/<style>[\s\S]*?<\/style>/g) || []).filter(m => /infinite/.test(m)).length;
+  check('T7 no animation with infinite iterations in source (only the .notice marquee until T8)',
+    infiniteRules.length === 1 && infiniteRules[0] === '.notice' && infiniteInHtml === 0, JSON.stringify({ infiniteRules, infiniteInHtml }));
+  check('T7 footer fringe is one static element: no #fringe id, no tassel spans in markup or script',
+    (html.match(/class="fringe"/g) || []).length === 1 && !/id="fringe"/.test(html) && !/tassel/.test(html + js));
+
+  const until7 = (page, fn, ms = 5000, arg = null) => page.waitForFunction(fn, arg, { timeout: ms, polling: 25 }).then(() => true, () => false);
+  const T7P = [
+    { label: 'desktop 1440x900', opts: { viewport: { width: 1440, height: 900 } } },
+    { label: 'mobile 390x664', opts: { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true } },
+    { label: 'reduced motion', opts: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
+  ];
+  for (const prof of T7P) {
+    const reduced = prof.opts.reducedMotion === 'reduce';
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    // at load: only blocks well below the fold are hidden; everything near or in the viewport is visible
+    const loadState = await page.evaluate(() => {
+      const vh = innerHeight;
+      const hidden = [...document.querySelectorAll('.rv')];
+      const bad = hidden.filter(e => e.getBoundingClientRect().top <= vh + 100).length;
+      const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+      const dim = [...document.querySelectorAll('main h2, main img, main article')].filter(e => { const r = e.getBoundingClientRect(); return r.top < vh + 100 && r.bottom > 0 && e.getClientRects().length && !e.closest('[data-hero]'); }).filter(e => eff(e) < 0.99).length;
+      return { hidden: hidden.length, bad, dim };
+    });
+    check(`T7 [${prof.label}] reveal hides nothing at or within 100px of the viewport at load`, loadState.bad === 0 && loadState.dim === 0, JSON.stringify(loadState));
+    if (reduced) check(`T7 [${prof.label}] reduced motion: nothing is hidden for reveal`, loadState.hidden === 0, JSON.stringify(loadState));
+    // native cursor
+    const cur = await page.evaluate(() => ({ cur: document.querySelectorAll('.cur, .cur-trail').length, cls: document.documentElement.classList.contains('has-cursor'),
+      p: [...document.querySelectorAll('body p')].filter(p => p.getClientRects().length && !p.closest('summary, a, button, label')).map(p => getComputedStyle(p).cursor).filter((v, i, a) => a.indexOf(v) === i),
+      none: [...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).cursor === 'none').length }));
+    check(`T7 [${prof.label}] no .cur/.cur-trail, no has-cursor, <p> cursor auto or text, no element with cursor:none`,
+      cur.cur === 0 && !cur.cls && cur.p.every(v => v === 'auto' || v === 'text') && cur.none === 0, JSON.stringify(cur));
+    // scroll top -> bottom -> top, then look at running animations
+    const total = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y <= total; y += 450) { await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), y); await page.waitForTimeout(40); }
+    for (let y = total; y >= 0; y -= 900) { await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), y); await page.waitForTimeout(40); }
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(300);
+    const anims = await page.evaluate(() => document.getAnimations().map(a => ({
+      inf: a.effect.getComputedTiming().iterations === Infinity, name: a.animationName || a.transitionProperty || 'waapi',
+      target: a.effect.target && (a.effect.target.className || a.effect.target.tagName) + '' })));
+    // The delivery marquee (.notice) is the one infinite animation left; T8 removes it and this exclusion with it.
+    const infinite = anims.filter(a => a.inf && !/\bnotice\b/.test(a.target));
+    check(`T7 [${prof.label}] after scrolling top-bottom-top no animation has iterations === Infinity (marquee excepted until T8)`, infinite.length === 0, JSON.stringify(infinite));
+    if (reduced) {
+      const n = await until7(page, () => document.getAnimations().length === 0, 2000);
+      check(`T7 [${prof.label}] getAnimations().length === 0 after load and scroll`, n, JSON.stringify(anims));
+    }
+    // fringe: one static element, no tassels, few svgs in the footer
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await page.waitForTimeout(150);
+    const fr = await page.evaluate(() => {
+      const f = document.querySelectorAll('.fringe'), r = f[0].getBoundingClientRect(), cs = getComputedStyle(f[0]);
+      return { n: f.length, kids: f[0].children.length, svgIn: f[0].querySelectorAll('svg').length, tassels: document.querySelectorAll('.tassel').length,
+        bg: /url\(/.test(cs.backgroundImage), h: r.height, w: r.width, vw: innerWidth, repeat: cs.backgroundRepeat, hem: document.querySelectorAll('footer .hem svg').length };
+    });
+    check(`T7 [${prof.label}] footer fringe is one static element (CSS background), no tassels, no svg for hem/fringe`,
+      fr.n === 1 && fr.kids === 0 && fr.svgIn === 0 && fr.tassels === 0 && fr.bg && fr.h === 62 && fr.w >= fr.vw - 20 && /repeat-x|repeat/.test(fr.repeat) && fr.hem === 0, JSON.stringify(fr));
+    check(`T7 [${prof.label}] no page errors`, errs.length === 0, errs.join());
+    await ctx.close();
+  }
+
+  // reveal: jump to each section top; after 400ms every h2, img and card in view is opaque
+  for (const prof of T7P.slice(0, 2)) {
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    const bad = [];
+    for (const sel of ['#sarees', '#weaves', '#story', '#help', '#faq', '#cta', 'footer']) {
+      await page.evaluate(s => { const e = document.querySelector(s); window.scrollTo({ top: e.getBoundingClientRect().top + scrollY, behavior: 'instant' }); }, sel);
+      await page.waitForTimeout(400);
+      const dim = await page.evaluate(() => {
+        const vh = innerHeight;
+        const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+        return [...document.querySelectorAll('h2, img, article, .weave-card')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top < vh && r.bottom > 0 && !e.closest('.loom'); })
+          .filter(e => eff(e) < 0.99).map(e => (e.tagName + '.' + String(e.className).slice(0, 20) + ' ' + eff(e).toFixed(2)));
+      });
+      if (dim.length) bad.push(sel + ': ' + dim.join(', '));
+    }
+    check(`T7 [${prof.label}] after instant jumps to each section, every h2, img and card in view has opacity >= 0.99 within 400ms`, bad.length === 0, bad.join(' | '));
+    await ctx.close();
+  }
+
+  // reveal without scrolling: content that enters the viewport by other means must not stay hidden
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 560 } });
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    const hiddenInView = () => {
+      const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+      const vh = innerHeight;
+      return [...document.querySelectorAll('main section, main section *, footer *')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top < vh && r.bottom > 0 && e.matches('.rv, h2, img, article, [data-weave], .faq-a, .weave-card'); })
+        .filter(e => e.classList.contains('rv') || eff(e) < 0.99).length === 0;
+    };
+    // (a) chips at the top of the viewport, then filter: cards from far below slide into view without a scroll event
+    await page.evaluate(() => { const c = document.querySelector('[data-filter]'); window.scrollTo({ top: c.getBoundingClientRect().top + scrollY - 20, behavior: 'instant' }); });
+    await page.waitForTimeout(300);
+    await page.click('[data-filter="chanderi"]');
+    const okA = await until7(page, hiddenInView, 1000);
+    check('T7 [desktop 1440x560] filter chip click with chips at the top of the viewport: every visible card in view is opaque within 1s', okA);
+    await page.click('[data-filter="all"]');
+    check('T7 [desktop 1440x560] filter back to All: cards in view are opaque within 1s', await until7(page, hiddenInView, 1000));
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 500 } });
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    // (b) a taller window with no scroll
+    await page.setViewportSize({ width: 1440, height: 1400 });
+    const okB = await until7(page, () => [...document.querySelectorAll('.rv')].every(e => e.getBoundingClientRect().top >= innerHeight || e.getBoundingClientRect().bottom <= 0), 1000);
+    check('T7 [desktop] resizing 1440x500 -> 1440x1400 without scrolling: nothing inside the viewport keeps .rv within 1s', okB);
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext(T7P[0].opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    // (c) open the last FAQ item, park the CTA just below the fold, then close: the CTA moves up into view without a scroll
+    const sum = page.locator('details.faq summary').last();
+    await sum.scrollIntoViewIfNeeded();
+    await sum.click();
+    await page.evaluate(() => {
+      const t = document.querySelector('#cta .rv'); if (!t) throw new Error('no .rv in #cta');
+      window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - innerHeight + 15, behavior: 'instant' });
+    });
+    await page.waitForTimeout(150);
+    await sum.click();
+    const okC = await until7(page, () => {
+      const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+      const vh = innerHeight;
+      return [...document.querySelectorAll('main section *, footer *')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top < vh && r.bottom > 0 && !e.closest('.loom'); })
+        .every(e => !e.classList.contains('rv') && eff(e) >= 0.99);
+    }, 1000);
+    check('T7 [desktop 1440x900] opening then closing a FAQ item near the bottom leaves everything in the viewport visible within 1s', okC);
+    await ctx.close();
+  }
+
+  // motion on: picking an occasion visibly changes the picked and unpicked weave cards (the reveal must not pin inline styles)
+  for (const prof of T7P.slice(0, 2)) {
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    await page.evaluate(() => document.getElementById('weaves').scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await until7(page, () => [...document.querySelectorAll('.weave-card')].every(c => !c.classList.contains('rv') && c.getAnimations().length === 0), 3000);
+    const inline = await page.evaluate(() => [...document.querySelectorAll('.weave-card')].map(c => c.getAttribute('style') || ''));
+    check(`T7 [${prof.label}] weave cards carry no inline style after the reveal`, inline.every(v => v === ''), JSON.stringify(inline));
+    await page.evaluate(() => document.querySelector('#weaves [data-occ]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('#weaves [data-occ]');
+    const changed = await until7(page, () => {
+      const w = document.getElementById('weaves'), pick = w.getAttribute('data-pick');
+      if (!pick) return false;
+      const a = w.querySelector(`[data-card="${pick}"]`), b = [...w.querySelectorAll('.weave-card')].find(c => c !== a);
+      const ty = new DOMMatrix(getComputedStyle(a).transform).m42;
+      return ty <= -5.5 && /169, 68, 42/.test(getComputedStyle(a).boxShadow) && parseFloat(getComputedStyle(b.querySelector('img')).opacity) < 0.6 && parseFloat(getComputedStyle(a.querySelector('img')).opacity) === 1;
+    }, 3000);
+    const st = await page.evaluate(() => { const w = document.getElementById('weaves'), p = w.getAttribute('data-pick'), a = w.querySelector(`[data-card="${p}"]`);
+      const b = [...w.querySelectorAll('.weave-card')].find(c => c !== a); return { p, ty: new DOMMatrix(getComputedStyle(a).transform).m42, ring: getComputedStyle(a).boxShadow.slice(0, 40), dim: getComputedStyle(b.querySelector('img')).opacity }; });
+    check(`T7 [${prof.label}] motion on: picking an occasion lifts and rings the picked weave card and dims the other`, changed, JSON.stringify(st));
     await ctx.close();
   }
 }
