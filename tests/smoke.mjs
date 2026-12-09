@@ -71,7 +71,8 @@ check('T2 loom CSS stays inline', /<style>[\s\S]*\.loom[\s\S]*<\/style>/.test(ht
 check('T2 no undefined arrow-nudge / hang-col classes', !/arrow-nudge|hang-col/.test(html));
 // Layout baseline recorded from the pre-change page (d2f8c2c, Tailwind browser build), 1440x900, reduced motion.
 // Re-based in T9: the hero is ~130px shorter at 1440 on purpose (3-line H1, narrower photo column), so every later section moved up by about that much.
-const LAYOUT_BASELINE = { '#sarees': 1066, '#weaves': 2646, '#story': 4389, '#help': 5219, '#faq': 6162, '#cta': 7208, footer: 7765 };
+// Re-based in T10 (measured): T9 review spacing moved #sarees up 30px (1066 -> 1036); T10 cards moved #weaves and below down 14px.
+const LAYOUT_BASELINE = { '#sarees': 1036, '#weaves': 2630, '#story': 4374, '#help': 5204, '#faq': 6147, '#cta': 7193, footer: 7750 };
 const LAYOUT_TOLERANCE = 0.05; // widened from 2% in T5 (type scale changes shift section heights)
 
 // ---- T5: tokens (static) ----
@@ -1042,8 +1043,6 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
         }),
       };
     });
-    const rows = {};
-    for (const c of G.cards) (rows[c.priceTop] = rows[c.priceTop] || []).push(c);
     // group by row using card top
     const tops = await page.$$eval('#sarees article[data-weave]', els => els.map(e => Math.round(e.getBoundingClientRect().top + scrollY)));
     const byRow = {}; tops.forEach((t, i) => { (byRow[t] = byRow[t] || []).push(G.cards[i].priceTop); });
@@ -1070,7 +1069,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     await page.click('[data-filter="all"]');
     check(`T10 [${prof.label}] Maheshwari chip shows 2 cards`, vis === 2, String(vis));
 
-    if (!mobile || true) {
+    {
       // peek-tag: fully hidden at rest
       await page.evaluate(() => { window.scrollBy(0, 0); document.activeElement && document.activeElement.blur(); });
       await page.mouse.move(2, 2);
@@ -1084,8 +1083,6 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
         }).every(x => x.hidden);
       }));
       check(`T10 [${prof.label}] at rest the hover tag has no visible pixels (hidden or fully outside the photo box)`, rest.length === 6 && rest.every(Boolean), JSON.stringify(rest));
-      // pixel check: the top strip of every photo contains no paper-coloured sliver
-      const strip = await page.evaluate(() => { const img = document.querySelector('#sarees article img'); const r = img.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
       if (!mobile) {
         const sliver = await page.evaluate(() => { const c = document.querySelector('#sarees article[data-weave]'); const t = c.querySelector('.peek-card'); const b = c.querySelector('.relative.overflow-hidden').getBoundingClientRect(); const r = t.getBoundingClientRect(); return { cardBottom: r.bottom, boxTop: b.top }; });
         check(`T10 [${prof.label}] hover tag sits entirely above the photo box when idle (bottom <= photo top)`, sliver.cardBottom <= sliver.boxTop + 0.5, JSON.stringify(sliver));
