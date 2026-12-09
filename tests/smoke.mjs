@@ -597,8 +597,11 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
   check('T7 cursor, tassel builder, wordmark sweep, heading wipe, image unroll and parallax code removed',
     !/cur-trail|cur-knot|has-cursor|data-cursor|tassel|clipPath|scale\(1\.12\)|wm-sweep|HIDE_H|HIDE_F/.test(js)
     && !/\.cur\b|\.cur-|has-cursor|cursor:\s*none|spin-slow|@keyframes (swing|sway|wm-sweep|stitch-run)|\.tassel/.test(css7));
-  check('T7 no animation with infinite iterations in source (the marquee is the only one until T8 removes it)',
-    (css7.match(/infinite/g) || []).length === 1 && /\.notice \{[^}]*infinite/.test(css7) && !/infinite/.test(html.replace(/<style>[\s\S]*?<\/style>/g, m => /infinite/.test(m) ? 'INF' : '')) );
+  // The marquee (.notice) is the one infinite animation left; T8 removes it and this exemption with it.
+  const infiniteRules = [...css7.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)].map(m => m[1].trim());
+  const infiniteInHtml = (html.match(/<style>[\s\S]*?<\/style>/g) || []).filter(m => /infinite/.test(m)).length;
+  check('T7 no animation with infinite iterations in source (only the .notice marquee until T8)',
+    infiniteRules.length === 1 && infiniteRules[0] === '.notice' && infiniteInHtml === 0, JSON.stringify({ infiniteRules, infiniteInHtml }));
   check('T7 footer fringe is one static element: no #fringe id, no tassel spans in markup or script',
     (html.match(/class="fringe"/g) || []).length === 1 && !/id="fringe"/.test(html) && !/tassel/.test(html + js));
 
@@ -685,6 +688,67 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       if (dim.length) bad.push(sel + ': ' + dim.join(', '));
     }
     check(`T7 [${prof.label}] after instant jumps to each section, every h2, img and card in view has opacity >= 0.99 within 400ms`, bad.length === 0, bad.join(' | '));
+    await ctx.close();
+  }
+
+  // reveal without scrolling: content that enters the viewport by other means must not stay hidden
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 560 } });
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    const hiddenInView = () => {
+      const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+      const vh = innerHeight;
+      return [...document.querySelectorAll('main section, main section *, footer *')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top < vh && r.bottom > 0 && e.matches('.rv, h2, img, article, [data-weave], .faq-a, .weave-card'); })
+        .filter(e => e.classList.contains('rv') || eff(e) < 0.99).length === 0;
+    };
+    // (a) chips at the top of the viewport, then filter: cards from far below slide into view without a scroll event
+    await page.evaluate(() => { const c = document.querySelector('[data-filter]'); window.scrollTo({ top: c.getBoundingClientRect().top + scrollY - 20, behavior: 'instant' }); });
+    await page.waitForTimeout(300);
+    await page.click('[data-filter="chanderi"]');
+    const okA = await until7(page, hiddenInView, 1000);
+    check('T7 [desktop 1440x560] filter chip click with chips at the top of the viewport: every visible card in view is opaque within 1s', okA);
+    await page.click('[data-filter="all"]');
+    check('T7 [desktop 1440x560] filter back to All: cards in view are opaque within 1s', await until7(page, hiddenInView, 1000));
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 500 } });
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    // (b) a taller window with no scroll
+    await page.setViewportSize({ width: 1440, height: 1400 });
+    const okB = await until7(page, () => [...document.querySelectorAll('.rv')].every(e => e.getBoundingClientRect().top >= innerHeight || e.getBoundingClientRect().bottom <= 0), 1000);
+    check('T7 [desktop] resizing 1440x500 -> 1440x1400 without scrolling: nothing inside the viewport keeps .rv within 1s', okB);
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext(T7P[0].opts);
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await until7(page, () => !document.querySelector('.loom'), 4000);
+    // (c) open the last FAQ item, park the CTA just below the fold, then close: the CTA moves up into view without a scroll
+    const sum = page.locator('details.faq summary').last();
+    await sum.scrollIntoViewIfNeeded();
+    await sum.click();
+    await page.evaluate(() => {
+      const t = document.querySelector('#cta .rv'); if (!t) throw new Error('no .rv in #cta');
+      window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - innerHeight + 15, behavior: 'instant' });
+    });
+    await page.waitForTimeout(150);
+    await sum.click();
+    const okC = await until7(page, () => {
+      const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+      const vh = innerHeight;
+      return [...document.querySelectorAll('main section *, footer *')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && r.top < vh && r.bottom > 0 && !e.closest('.loom'); })
+        .every(e => !e.classList.contains('rv') && eff(e) >= 0.99);
+    }, 1000);
+    check('T7 [desktop 1440x900] opening then closing a FAQ item near the bottom leaves everything in the viewport visible within 1s', okC);
     await ctx.close();
   }
 

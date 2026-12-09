@@ -25,9 +25,21 @@
   var EASE_CSS = 'cubic-bezier(.22,1,.36,1)';
   // The one entrance: a short fade-up. Plain Web Animations (no fill, no inline styles left behind), so the
   // stylesheet keeps control of the element afterwards (the weave cards' picked/unpicked states depend on it).
+  // Opacity runs 160ms and the rise the full duration on purpose: the block is readable at once and settles
+  // gently, so a fast scroll never shows an empty band.
   function fadeUp(el, rise, delay, ms) {
     el.animate({ opacity: [0, 1] }, { duration: Math.min(ms, 160), delay: delay, easing: EASE_CSS, fill: 'backwards' });
     el.animate({ transform: ['translateY(' + rise + 'px)', 'none'] }, { duration: ms, delay: delay, easing: EASE_CSS, fill: 'backwards' });
+  }
+
+  // Reveal one block: drop .rv, fade up unless asked not to, forget it. The only place .rv is removed.
+  var pending = [], io = null;
+  function reveal(el, animate) {
+    el.classList.remove('rv');
+    if (animate !== false && el.animate) fadeUp(el, 12, 0, 500);
+    var i = pending.indexOf(el);
+    if (i > -1) pending.splice(i, 1);
+    if (io) io.unobserve(el);
   }
 
   // Mobile menu (closes when a link inside it is chosen)
@@ -74,7 +86,7 @@
       cards.forEach(function (card) {
         var show = f === 'all' || card.getAttribute('data-weave') === f;
         card.hidden = !show;
-        if (show && !reduce && card.animate) fadeUp(card, 8, 0, 300);
+        if (show) reveal(card, !reduce);
       });
     });
   });
@@ -315,29 +327,35 @@
     Array.prototype.forEach.call(box.children, function (child) {
       if (child.classList.contains('zari')) return;
       if (/\bgrid\b/.test(child.className) && child.children.length > 1) {
-        Array.prototype.forEach.call(child.children, function (c, i) { revealEls.push({ el: c, delay: 0 }); });
+        Array.prototype.forEach.call(child.children, function (c) { revealEls.push({ el: c }); });
       } else {
-        revealEls.push({ el: child, delay: 0 });
+        revealEls.push({ el: child });
       }
     });
   });
-  // Blocks leave .rv as soon as any part of them is in the viewport. Checked on scroll (a handful of elements)
-  // rather than with an IntersectionObserver, whose callback can lag behind a long jump while images decode.
-  var vh = window.innerHeight, pending = [], revealY = window.scrollY;
+  // Blocks leave .rv as soon as any part of them is in the viewport. Two triggers share reveal():
+  // the scroll check (rAF-throttled; the only path that knows about long jumps) and an IntersectionObserver
+  // backstop for content that enters the viewport without scrolling (filter chips, a taller window, FAQ collapse).
+  var vh = window.innerHeight, revealY = window.scrollY, ticking2 = false;
+  io = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) reveal(e.target, true); });
+  }) : null;
   revealEls.forEach(function (r) {
-    if (r.el.getBoundingClientRect().top > vh + 100) { r.el.classList.add('rv'); pending.push(r); }
+    if (r.el.getBoundingClientRect().top > vh + 100) { r.el.classList.add('rv'); pending.push(r.el); if (io) io.observe(r.el); }
   });
   var revealTick = function () {
-    var jump = Math.abs(window.scrollY - revealY) > window.innerHeight * 0.6;   // a long jump (anchor, back-to-top, drag): show at once
+    ticking2 = false;
+    // Long jumps happen on instant moves (scrollbar drag, scroll restoration, anchors without smooth scrolling): show at once.
+    var jump = Math.abs(window.scrollY - revealY) > window.innerHeight * 0.6;
     revealY = window.scrollY;
-    pending = pending.filter(function (r) {
-      var b = r.el.getBoundingClientRect();
-      if (b.bottom < 0 || b.top >= window.innerHeight || !r.el.getClientRects().length) return true;
-      r.el.classList.remove('rv');
-      if (!jump) fadeUp(r.el, 12, r.delay, 500);
-      return false;
+    var h = window.innerHeight;
+    var hit = pending.filter(function (el) {   // read every rect first ...
+      var b = el.getBoundingClientRect();
+      return !(b.bottom < 0 || b.top >= h || !el.getClientRects().length);
     });
-    if (!pending.length) window.removeEventListener('scroll', revealTick);
+    hit.forEach(function (el) { reveal(el, !jump); });   // ... then write
+    if (!pending.length) window.removeEventListener('scroll', onRevealScroll);
   };
-  if (pending.length) window.addEventListener('scroll', revealTick, { passive: true });
+  var onRevealScroll = function () { if (!ticking2) { ticking2 = true; requestAnimationFrame(revealTick); } };
+  if (pending.length) window.addEventListener('scroll', onRevealScroll, { passive: true });
 })();
