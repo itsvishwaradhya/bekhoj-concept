@@ -16,12 +16,6 @@
    Tune here; the JS curve (var ease) matches --ease-out. */
 :root { --ease-out: cubic-bezier(.22, 1, .36, 1); --ease-spring: cubic-bezier(.34, 1.56, .64, 1); }
 html { scroll-behavior: smooth; scroll-padding-top: 5rem; scrollbar-width: none;}
-/* smooth wheel scrolling (Lenis): its own base rules, and native smooth-scroll off while it drives so the two do not fight */
-html.lenis, html.lenis body { height: auto; }
-.lenis.lenis-smooth { scroll-behavior: auto !important; }
-.lenis:not(.lenis-autoToggle).lenis-stopped { overflow: clip; }
-.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
-.lenis.lenis-smooth iframe { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 2px solid var(--color-clay); outline-offset: 2px; border-radius: 4px; }
