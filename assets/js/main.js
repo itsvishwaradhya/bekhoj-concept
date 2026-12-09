@@ -1,4 +1,24 @@
 (function () {
+  // Contact: WhatsApp when a number is configured, otherwise email. The markup default is already a working mailto.
+  (function applyContact() {
+    var c = window.BEKHOJ_CONTACT || {};
+    var num = String(c.whatsapp || '').replace(/\D/g, '');
+    document.querySelectorAll('[data-contact]').forEach(function (a) {
+      if (num) {
+        a.href = 'https://wa.me/' + num + '?text=' + encodeURIComponent(c.message || '');
+        a.rel = 'noopener';
+        a.textContent = 'Ask on WhatsApp';
+      } else if (c.email) {
+        a.href = 'mailto:' + c.email + '?subject=' + encodeURIComponent('Question about a saree');
+        a.textContent = 'Ask us by email';
+      }
+    });
+    document.querySelectorAll('[data-contact-number]').forEach(function (el) {
+      if (!num) return;
+      el.textContent = 'WhatsApp +' + num;
+      el.hidden = false;
+    });
+  })();
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var M = window.Motion;
   var ease = [0.22, 1, 0.36, 1];   // one easing curve for the whole page

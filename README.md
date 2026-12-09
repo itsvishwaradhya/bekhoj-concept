@@ -9,6 +9,7 @@ Not the live store; shop links point to bekhoj.com.
 - `assets/odop-logo.png`, `assets/shoppre-logo.png`: collaboration logos
 - `src/styles.css`: Tailwind source (`@theme` tokens plus custom CSS); edit this, not the output
 - `assets/css/styles.css`: compiled, minified stylesheet that `index.html` links (committed build output)
+- `assets/js/config.js`: contact settings (`window.BEKHOJ_CONTACT`), loaded before main.js
 - `assets/js/main.js`: all page behaviour (deferred; no inline script except the loom intro and JSON-LD)
 - `assets/js/vendor/motion-11.18.2.min.js`: pinned Motion build, committed; no CDN is used at runtime and Lenis is gone (native smooth scrolling)
 - `tests/smoke.mjs`: Playwright smoke test (`npm test`); uses a globally installed Playwright, not a dependency of this repo
@@ -25,3 +26,7 @@ npm run build:css
 ```
 npm run vendor   # copies node_modules/motion/dist/motion.js (already minified) to assets/js/vendor/motion-11.18.2.min.js
 ```
+
+## Owner actions
+
+- **OWNER ACTION: WhatsApp number.** Set `whatsapp` in `assets/js/config.js` to the full number with country code, digits only (for example `"919876543210"`). Until then the "Ask us" button is an email link to care@bekhoj.com (the address already used in the FAQ). Once set, the button becomes "Ask on WhatsApp" with a prefilled message and the number shows in the "Ask us first" card and the footer.
