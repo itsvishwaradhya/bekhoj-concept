@@ -692,7 +692,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       const hidden = [...document.querySelectorAll('.rv')];
       const bad = hidden.filter(e => e.getBoundingClientRect().top <= vh + 100).length;
       const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
-      const dim = [...document.querySelectorAll('main h2, main img, main article')].filter(e => { const r = e.getBoundingClientRect(); return r.top < vh + 100 && r.bottom > 0 && e.getClientRects().length && !e.closest('.partners') && !e.closest('[data-hero]'); }).filter(e => eff(e) < 0.99).length;
+      const dim = [...document.querySelectorAll('main h2, main img, main article')].filter(e => { const r = e.getBoundingClientRect(); return r.top < vh + 100 && r.bottom > 0 && e.getClientRects().length && !e.matches('.partner img') && !e.closest('[data-hero]'); }).filter(e => eff(e) < 0.99).length;
       return { hidden: hidden.length, bad, dim };
     });
     check(`T7 [${prof.label}] reveal hides nothing at or within 100px of the viewport at load`, loadState.bad === 0 && loadState.dim === 0, JSON.stringify(loadState));
@@ -746,7 +746,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
       const dim = await page.evaluate(() => {
         const vh = innerHeight;
         const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
-        return [...document.querySelectorAll('h2, img, article, .weave-card')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && !e.closest('.partners') && r.top < vh && r.bottom > 0 && !e.closest('.loom'); })
+        return [...document.querySelectorAll('h2, img, article, .weave-card')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && !e.matches('.partner img') && r.top < vh && r.bottom > 0 && !e.closest('.loom'); })
           .filter(e => eff(e) < 0.99).map(e => (e.tagName + '.' + String(e.className).slice(0, 20) + ' ' + eff(e).toFixed(2)));
       });
       if (dim.length) bad.push(sel + ': ' + dim.join(', '));
@@ -765,7 +765,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     const hiddenInView = () => {
       const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
       const vh = innerHeight;
-      return [...document.querySelectorAll('main section, main section *, footer *')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && !e.closest('.partners') && r.top < vh && r.bottom > 0 && e.matches('.rv, h2, img, article, [data-weave], .faq-a, .weave-card'); })
+      return [...document.querySelectorAll('main section, main section *, footer *')].filter(e => { const r = e.getBoundingClientRect(); return e.getClientRects().length && !e.matches('.partner img') && r.top < vh && r.bottom > 0 && e.matches('.rv, h2, img, article, [data-weave], .faq-a, .weave-card'); })
         .filter(e => e.classList.contains('rv') || eff(e) < 0.99).length === 0;
     };
     // (a) chips at the top of the viewport, then filter: cards from far below slide into view without a scroll event
@@ -1220,7 +1220,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
     check(`T11 [${prof.label}] partner logos: one muted row inside the proof strip section, below the four reasons; grayscale(1) opacity .75; Shoppre caption`,
       d.row && d.row.inProof && d.row.below && d.row.n === 2 && d.row.filter === 'grayscale(1)' && d.row.op === '0.75' && (mobile || d.row.sameRow)
       && /International shipping partner/.test(d.row.text) && d.row.alts.join('|') === 'ODOP, One District One Product|Shoppre.com, delivering happiness', JSON.stringify(d.row));
-    {
+    if (d.row) {
       const li = page.locator('.partners .partner').nth(1);
       await page.evaluate(() => document.querySelector('.partners').scrollIntoView({ behavior: 'instant', block: 'center' }));
       await page.waitForTimeout(700);

@@ -112,7 +112,7 @@ main:focus { outline: none; }
 .mnum { width: 1.5rem; flex: none; font-family: var(--font-sans); font-size: .75rem; color: var(--color-clay); letter-spacing: .1em; }
 @media (prefers-reduced-motion: reduce) { .burger path, .nlink::after, .btn-sheen::after { animation: none; transition: none; } }
 
-/* ---- partner logos: one muted row under the proof strip; full colour on hover or focus ---- */
+/* ---- partner logos: one muted row under the proof strip; full colour on hover (and on focus-within, should a logo become a link) ---- */
 .partner img { filter: grayscale(1); opacity: .75; transition: filter .25s ease, opacity .25s ease; }
 .partner:hover img, .partner:focus-within img { filter: none; opacity: 1; }
 
