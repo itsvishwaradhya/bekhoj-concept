@@ -282,8 +282,8 @@
   var odo = document.getElementById('odo2022');
   if (odo) {
     var year = odo.textContent.trim(), cols = [];
-    odo.setAttribute('aria-label', year);
-    odo.innerHTML = '<span class="odo" aria-hidden="true">' + year.split('').map(function (d) {
+    // the rolling digits are decoration; the year stays readable as plain text (aria-label is not allowed on a <dd>)
+    odo.innerHTML = '<span class="sr-only">' + year + '</span><span class="odo" aria-hidden="true">' + year.split('').map(function (d) {
       var s = ''; for (var n = 0; n < 10; n++) s += '<span>' + n + '</span>';
       return '<span class="odo-col"><span class="odo-roll" data-d="' + d + '">' + s + '</span></span>';
     }).join('') + '</span>';

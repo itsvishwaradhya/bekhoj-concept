@@ -17,7 +17,7 @@ catch {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
+  '.jpg': 'image/jpeg', '.avif': 'image/avif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
 
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -55,7 +55,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 check('T1 package.json private with test script', pkg.private === true && pkg.scripts.test === 'node tests/smoke.mjs');
 check('T1 .gitignore has node_modules/', /^node_modules\/$/m.test(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8')));
 check('T1 saree, logo and partner image files exist',
-  ['pink', 'blue', 'yellow', 'purple', 'magenta', 'mustard'].every(k => fs.existsSync(path.join(ROOT, `assets/img/saree-${k}.jpg`)))
+  ['pink', 'blue', 'yellow', 'purple', 'magenta', 'mustard'].every(k => fs.existsSync(path.join(ROOT, `assets/img/src/saree-${k}.jpg`)) && fs.existsSync(path.join(ROOT, `assets/img/saree-${k}-480.avif`)))
   && ['assets/img/logo.svg', 'assets/odop-logo.png', 'assets/shoppre-logo.png'].every(f => fs.existsSync(path.join(ROOT, f))));
 
 // ---- T2: precompiled Tailwind ----
@@ -74,7 +74,9 @@ check('T2 no undefined arrow-nudge / hang-col classes', !/arrow-nudge|hang-col/.
 // Re-based in T10 (measured): T9 review spacing moved #sarees up 30px (1066 -> 1036); T10 cards moved #weaves and below down 14px.
 // Re-based in T11 (measured at 1440x900, reduced motion, jsDelivr aborted, bk:woven set): the partner logo row under the proof strip adds 113px above
 // #sarees and everything below it; the "Ask us first" card gains an email link (+26px, #faq); the collaborations section is gone (-397px, #cta); the footer tagline drops from 48px to 28px.
-const LAYOUT_BASELINE = { '#sarees': 1149, '#weaves': 2743, '#story': 4487, '#help': 5317, '#faq': 6286, '#cta': 6935, footer: 7492 };
+// Re-based in T12 (measured at 1440x900, reduced motion, jsDelivr aborted, bk:woven set): the hero photo is a 4:5 crop (taller than the old square)
+// but the paper tag now overlaps the photo corner instead of stretching the figure, and the proof item copy changed; net effect about -10px everywhere below the hero.
+const LAYOUT_BASELINE = { '#sarees': 1139, '#weaves': 2733, '#story': 4476, '#help': 5306, '#faq': 6275, '#cta': 6924, footer: 7481 };
 const LAYOUT_TOLERANCE = 0.05; // widened from 2% in T5 (type scale changes shift section heights)
 
 // ---- T5: tokens (static) ----
@@ -120,7 +122,7 @@ for (const prof of PROFILES) {
   const hero = imgs.filter(i => i.hero);
   check(`T1 [${prof.label}] hero img: fetchpriority=high, no loading attr, preload matches`,
     hero.length === 1 && hero[0].fp === 'high' && hero[0].loading === null
-    && await page.$$eval('link[rel=preload][as=image]', ls => ls.map(l => l.getAttribute('href'))).then(h => h.includes(hero[0].src)));
+    && await page.$$eval('link[rel=preload][as=image]', ls => ls.map(l => ({ href: l.getAttribute('href'), set: l.getAttribute('imagesrcset'), sizes: l.getAttribute('imagesizes') }))).then(p => p.length === 1 && p[0].href === hero[0].src && /\.avif \d+w/.test(p[0].set || '') && !!p[0].sizes));
   const lazyOk = i => i.loading === 'lazy' && i.dec === 'async';
   const notLazy = imgs.filter(i => !i.hero && !i.above && !lazyOk(i)).map(i => i.src);
   const aboveEager = imgs.filter(i => !i.hero && i.above && i.loading === 'lazy').map(i => i.src);
@@ -134,7 +136,7 @@ for (const prof of PROFILES) {
   // Images in display:none containers are never fetched by lazy loading, so they are skipped above. The skip list is
   // explicit per profile: nothing is hidden on desktop; on mobile only the closing-CTA photo is (removed from the layout below md).
   const skipped = await page.$$eval('img', els => els.filter(i => i.getClientRects().length === 0).map(i => i.getAttribute('src')));
-  const expectSkipped = prof.opts.isMobile ? ['assets/img/saree-mustard.jpg'] : [];
+  const expectSkipped = prof.opts.isMobile ? ['assets/img/saree-mustard-640.jpg'] : [];
   check(`T9 [${prof.label}] only the expected images are skipped as display:none`, JSON.stringify(skipped) === JSON.stringify(expectSkipped), JSON.stringify(skipped));
   check(`T1 [${prof.label}] every img complete with naturalWidth > 0 after scrolling`, broken.length === 0, broken.join());
   // ---- T5: tokens, contrast, type scale ----
@@ -148,6 +150,10 @@ for (const prof of PROFILES) {
     const axeRes = await page.evaluate(() => axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } }));
     const bad = axeRes.violations.flatMap(v => v.nodes.map(n => `${n.target.join(' ')} :: ${(n.any[0] || {}).message || ''}`.slice(0, 200)));
     check(`T5 [${prof.label}] axe color-contrast: 0 violations`, bad.length === 0, `${bad.length}: ${bad.slice(0, 6).join(' | ')}`);
+    // T12: the whole page, every axe rule (WCAG 2.x A/AA plus best practice), not only contrast
+    const axeAll = await page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }));
+    const allBad = axeAll.violations.flatMap(v => v.nodes.map(n => `${v.id} ${n.target.join(' ')}`.slice(0, 160)));
+    check(`T12 [${prof.label}] full-page axe (all rules): 0 violations`, allBad.length === 0, `${allBad.length}: ${allBad.slice(0, 8).join(' | ')}`);
     const ctl = await page.evaluate(() => {
       const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
       const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
@@ -449,7 +455,7 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await ctx.route(CDN, r => r.abort());
-    await ctx.route('**/assets/img/saree-purple.jpg', async r => { await new Promise(x => setTimeout(x, 4000)); r.continue().catch(() => {}); });
+    await ctx.route('**/assets/img/saree-purple-hero-*', async r => { await new Promise(x => setTimeout(x, 4000)); r.continue().catch(() => {}); });
     await ctx.addInitScript(probe);
     const page = await ctx.newPage();
     await page.goto(BASE + '/', { waitUntil: 'commit' });
@@ -1280,6 +1286,176 @@ check('T3 vendored Motion 11.18.2 committed and vendor script defined',
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   check('T11 README: WhatsApp number has no leading 0 or 00; Shoppre role to confirm', /no leading 0|without a leading 0/i.test(readme) && /Shoppre/.test(readme) && /OWNER ACTION/.test(readme));
   check('T11 README lists collection slugs and founder name under OWNER ACTION: verify', /OWNER ACTION: verify/.test(readme) && /texttiles/.test(readme) && /founder/i.test(readme));
+}
+
+// ---- T12: responsive images, social meta, photography brief, final QA ----
+{
+  const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const sh = await import('sharp').then(m => m.default);
+  const css12 = read('src/styles.css');
+  // pipeline: sources in assets/img/src, generated sizes next to them
+  const srcDir = path.join(ROOT, 'assets/img/src');
+  const srcs = fs.readdirSync(srcDir).filter(f => /\.(jpe?g|png)$/i.test(f));
+  check('T12 package.json: sharp pinned exactly (devDependency) and `images` script runs scripts/build-images.mjs',
+    /^\d+\.\d+\.\d+$/.test(pkg.devDependencies.sharp || '') && /scripts\/build-images\.mjs/.test(pkg.scripts.images || '') && fs.existsSync(path.join(ROOT, 'scripts/build-images.mjs')), JSON.stringify([pkg.devDependencies.sharp, pkg.scripts.images]));
+  const WIDTHS12 = [480, 800, 1200, 1600];
+  const missing = [], extra = [];
+  const want = new Set();
+  for (const f of srcs) {
+    const name = f.replace(/\.[^.]+$/, '');
+    const { width } = await sh(path.join(srcDir, f)).metadata();
+    for (const w of [...WIDTHS12.filter(x => x < width), width]) for (const e of ['avif', 'webp', 'jpg']) { const o = `${name}-${w}.${e}`; want.add(o); if (!fs.existsSync(path.join(ROOT, 'assets/img', o))) missing.push(o); }
+  }
+  want.add('saree-purple-hero-376.avif'); want.add('saree-purple-hero-376.webp'); want.add('saree-purple-hero-376.jpg');
+  for (const f of fs.readdirSync(path.join(ROOT, 'assets/img'))) if (/-\d+\.(avif|webp|jpg)$/.test(f) && !want.has(f)) extra.push(f);
+  check('T12 assets/img/src holds the 6 source JPEGs; every <name>-<w>.{avif,webp,jpg} (w in 480/800/1200/1600 <= source, plus source width) exists, none stale',
+    srcs.length === 6 && missing.length === 0 && extra.length === 0, JSON.stringify({ missing, extra }));
+  // determinism: run the pipeline and compare every generated file byte for byte (the run rewrites them; identical bytes => clean git diff)
+  {
+    const outs = [...fs.readdirSync(path.join(ROOT, 'assets/img')).filter(f => /-\d+\.(avif|webp|jpg)$/.test(f)).map(f => 'assets/img/' + f), 'assets/og.jpg', 'assets/favicon.svg', 'assets/favicon-32.png', 'favicon.ico'];
+    const crypto = await import('node:crypto');
+    const hash = () => Object.fromEntries(outs.map(f => [f, crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, f))).digest('hex')]));
+    const before = hash();
+    execSync('node scripts/build-images.mjs', { cwd: ROOT, stdio: 'pipe' });
+    const after = hash();
+    const changed = outs.filter(f => before[f] !== after[f]);
+    check('T12 `npm run images` is deterministic: rerunning rewrites every output with identical bytes', changed.length === 0 && outs.length > 40, changed.join());
+  }
+  // head
+  const meta = (a, v) => { const m = html.match(new RegExp(`<meta ${a}="${v}" content="([^"]*)"`)); return m && m[1]; };
+  check('T12 head: og:title, og:description, og:image (absolute), og:type, twitter:card=summary_large_image, theme-color #faf7f1, robots noindex kept',
+    meta('property', 'og:title') && meta('property', 'og:description') && /^https:\/\/.+\/assets\/og\.jpg$/.test(meta('property', 'og:image') || '') && meta('property', 'og:type') === 'website'
+    && meta('name', 'twitter:card') === 'summary_large_image' && meta('name', 'theme-color') === '#faf7f1' && /noindex/.test(meta('name', 'robots') || ''),
+    JSON.stringify(['og:title', 'og:description', 'og:image', 'og:type'].map(k => meta('property', k))));
+  const ogm = await sh(path.join(ROOT, 'assets/og.jpg')).metadata();
+  check('T12 assets/og.jpg is 1200x630 JPEG', ogm.width === 1200 && ogm.height === 630 && ogm.format === 'jpeg', JSON.stringify([ogm.width, ogm.height, ogm.format]));
+  check('T12 head: icon links to assets/favicon.svg and a 32px PNG, favicon.ico committed (ICO header + PNG)',
+    /<link rel="icon" href="assets\/favicon\.svg" type="image\/svg\+xml">/.test(html) && /<link rel="icon" href="assets\/favicon-32\.png" type="image\/png" sizes="32x32">/.test(html)
+    && fs.existsSync(path.join(ROOT, 'favicon.ico')) && fs.readFileSync(path.join(ROOT, 'favicon.ico')).subarray(0, 4).toString('hex') === '00000100' && (await sh(path.join(ROOT, 'assets/favicon-32.png')).metadata()).width === 32);
+  // polish follow-ups (static)
+  const tagRule = css12.match(/@layer components \{[^]*?\n\}/);
+  check('T12 .tag lives in @layer components (no unlayered position rule beating utilities)', tagRule && /\.tag \{ position: relative/.test(tagRule[0]) && !/^\.tag \{/m.test(css12.replace(tagRule[0], '')));
+  check('T12 proof item 4 is "On the handloom / Woven in Chanderi and Maheshwar." with a hand icon (not the badge-check)',
+    /On the handloom<\/p>\s*<p[^>]*>Woven in Chanderi and Maheshwar\.<\/p>/.test(html) && !/Made by hand/.test(html) && !/M3\.85 8\.62/.test(html) && /M18 8a2 2 0 1 1 4 0v6/.test(html));
+  check('T12 footer tagline no longer echoes the H1 ("named it" gone); FAQ says "no surprises at checkout" in markup and JSON-LD, "holds no surprise" gone',
+    !/from the towns that named it/.test(html) && (html.match(/no surprises at checkout/g) || []).length === 2 && !/holds no surprise/.test(html));
+  check('T12 hero figure precedes the hero text in the source (md:order-last), no order-first', /<section id="hero">[^]*?<figure data-hero class="relative md:order-last[^]*?<\/figure>[^]*?<h1/.test(html) && !/order-first/.test(html));
+  // docs
+  const brief = fs.existsSync(path.join(ROOT, 'docs/photography-brief.md')) ? read('docs/photography-brief.md') : '';
+  check('T12 docs/photography-brief.md: shot list (drape per weave, flat-lays on sand #f2ece1 at 4:5, macro zari/weave, weaver/loom, OG 1200x630), specs, naming, maker-chapter template',
+    [/drape/i, /flat-?lay/i, /#f2ece1/i, /4:5/, /macro/i, /zari/i, /loom/i, /1200\s*[x×]\s*630/, /1600\s*px/i, /sRGB/, /assets\/img\/src\//, /consent/i, /years at the loom/i, /quote/i, /not published until/i].every(r => r.test(brief)), String(brief.length));
+  const readme12 = read('README.md');
+  check('T12 README: structure, build (build:css, vendor, images, test), owner-actions checklist items',
+    [/npm run build:css/, /npm run vendor/, /npm run images/, /npm test/, /assets\/img\/src\//, /scripts\/build-images\.mjs/, /docs\/photography-brief\.md/, /OWNER ACTION: WhatsApp/, /OWNER ACTION: new photography/, /OWNER ACTION: confirm district/, /OWNER ACTION: confirm the Shoppre/,
+      /texttiles/, /founder/i, /remove the `?noindex/i, /canonical/i, /bekhoj\.com/, /480 plus|only 480/i].every(r => r.test(readme12)));
+  check('T12 index.html < 120 KB', Buffer.byteLength(html) < 120 * 1024, String(Buffer.byteLength(html)));
+  console.log(`      index.html: ${Buffer.byteLength(html)} bytes`);
+
+  for (const prof of PROFILES) {
+    const mobile = !!prof.opts.isMobile;
+    const ctx = await browser.newContext(prof.opts);
+    await ctx.route(CDN, r => r.abort());
+    await ctx.addInitScript(() => { try { sessionStorage.setItem('bk:woven', '1'); } catch (e) {} });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    const total = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < total + 600; y += 500) { await page.evaluate(v => window.scrollTo({ top: v, behavior: 'instant' }), y); await page.waitForTimeout(70); }
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const pic = await page.evaluate(() => [...document.querySelectorAll('img[src*="saree-"]')].map(i => {
+      const p = i.parentElement, srcs = p.tagName === 'PICTURE' ? [...p.querySelectorAll('source')] : [];
+      return { src: i.getAttribute('src'), inPicture: p.tagName === 'PICTURE', types: srcs.map(s => s.type), sets: srcs.every(s => /\d+w/.test(s.getAttribute('srcset') || '') && s.getAttribute('sizes')), imgSet: !!i.getAttribute('srcset') && !!i.getAttribute('sizes'),
+        w: i.getAttribute('width'), h: i.getAttribute('height'), shown: i.getClientRects().length > 0, cur: i.currentSrc, complete: i.complete && i.naturalWidth > 0 };
+    }));
+    check(`T12 [${prof.label}] all 10 saree images are <picture> with AVIF then WebP <source> (srcset + sizes), width/height kept`,
+      pic.length === 10 && pic.every(p => p.inPicture && p.types.join() === 'image/avif,image/webp' && p.sets && p.imgSet && +p.w > 0 && +p.h > 0), JSON.stringify(pic.filter(p => !(p.inPicture && p.types.join() === 'image/avif,image/webp' && p.sets && p.imgSet))));
+    check(`T12 [${prof.label}] every displayed saree image resolves to an .avif or .webp (currentSrc) and decodes`,
+      pic.filter(p => p.shown).length >= 8 && pic.filter(p => p.shown).every(p => /\.(avif|webp)$/.test(p.cur) && p.complete), JSON.stringify(pic.filter(p => p.shown).map(p => p.cur.split('/').pop())));
+    const hero = await page.evaluate(() => {
+      const i = document.querySelector('.hero-photo img'), c4 = document.querySelectorAll('#sarees article')[3].querySelector('img'), r = i.getBoundingClientRect();
+      const fig = document.querySelector('#hero figure').getBoundingClientRect(), ph = document.querySelector('.hero-photo').getBoundingClientRect(), tg = document.querySelector('#hero figcaption'), t = tg.getBoundingClientRect();
+      return { fp: i.getAttribute('fetchpriority'), cur: i.currentSrc.split('/').pop(), c4: c4.currentSrc.split('/').pop(), ratio: r.width / r.height, nat: [i.naturalWidth, i.naturalHeight],
+        figBottom: fig.bottom, photoBottom: ph.bottom, tagPos: getComputedStyle(tg).position, tagOverlap: t.top < ph.bottom && t.bottom > ph.bottom - 1 && t.left < ph.left + 80 + 0.1 && t.right > ph.left, tagLeftOfPhoto: t.left < ph.left };
+    });
+    check(`T12 [${prof.label}] hero uses its own 4:5 crop (differs from grid card 4), fetchpriority high kept`, hero.fp === 'high' && /^saree-purple-hero-/.test(hero.cur) && !/hero/.test(hero.c4) && Math.abs(hero.nat[0] / hero.nat[1] - 0.8) < 0.01, JSON.stringify(hero));
+    if (!mobile) {
+      check(`T12 [${prof.label}] desktop hero is a 4:5 box and the tag overlaps the photo's lower-left edge; the figure ends at the photo (frame encloses no empty space)`,
+        Math.abs(hero.ratio - 0.8) < 0.02 && hero.tagPos === 'absolute' && hero.tagOverlap && hero.tagLeftOfPhoto && Math.abs(hero.figBottom - hero.photoBottom) <= 1, JSON.stringify(hero));
+      // loupe reads the largest candidate (the jpg src), not the AVIF the browser picked
+      await page.mouse.move(2, 2);
+      const box = await page.evaluate(() => { const r = document.querySelector('.hero-photo').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await page.mouse.move(box.x, box.y); await page.mouse.move(box.x + 5, box.y + 5);
+      await page.waitForTimeout(200);
+      const lens = await page.evaluate(() => document.querySelector('.hero-photo .lens').style.backgroundImage);
+      check(`T12 [${prof.label}] loupe reads the largest candidate (hero crop jpg)`, /saree-purple-hero-376\.jpg/.test(lens), lens);
+      await page.mouse.move(2, 2);
+    } else {
+      check(`T12 [${prof.label}] mobile hero tag sits below the photo (static)`, hero.tagPos === 'relative' && !hero.tagOverlap, JSON.stringify(hero));
+    }
+    // Tab order inside the hero follows the visual order (never jumps back up)
+    await page.evaluate(() => { window.scrollTo({ top: 0, behavior: 'instant' }); document.activeElement && document.activeElement.blur(); });
+    const tops = [];
+    for (let k = 0; k < 14; k++) {
+      await page.keyboard.press('Tab');
+      const r = await page.evaluate(() => { const a = document.activeElement, h = a && a.closest('#hero'); return h ? { t: Math.round(a.getBoundingClientRect().top + scrollY), id: (a.className || a.tagName).toString().slice(0, 24) } : null; });
+      if (r) tops.push(r);
+    }
+    check(`T12 [${prof.label}] Tab order in the hero never moves up the page (photo link, then CTAs, then partner link)`, tops.length >= 3 && tops.every((x, i) => i === 0 || x.t >= tops[i - 1].t - 1), JSON.stringify(tops));
+    check(`T12 [${prof.label}] no page errors`, errs.length === 0, errs.join());
+    if (process.env.T12_SHOTS && !prof.opts.reducedMotion) {
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${process.env.T12_SHOTS}/hero-${mobile ? 390 : 1440}.png` });
+    }
+    await ctx.close();
+  }
+
+  // proof strip at 320 is not cramped: one column, titles on one line, text <= 2 lines, no sideways scroll
+  {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+    await ctx.route(CDN, r => r.abort());
+    await ctx.addInitScript(() => { try { sessionStorage.setItem('bk:woven', '1'); } catch (e) {} });
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    const s = await page.evaluate(() => {
+      const lines = e => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
+      const li = [...document.querySelectorAll('.steps .step')];
+      return { cols: new Set(li.map(l => Math.round(l.getBoundingClientRect().left))).size, titles: li.map(l => lines(l.querySelector('p.font-display'))), bodies: li.map(l => lines(l.querySelector('p:not(.font-display)'))), overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    check('T12 [320px] proof strip: one column, every title on one line, every sentence <= 2 lines, no horizontal scroll', s.cols === 1 && s.titles.every(n => n === 1) && s.bodies.every(n => n <= 2) && !s.overflow, JSON.stringify(s));
+    if (process.env.T12_SHOTS) {
+      const el = await page.$('section[aria-label="Why order from BEKHOJ"]'); await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
+      await el.screenshot({ path: `${process.env.T12_SHOTS}/proof-320.png` });
+    }
+    await ctx.close();
+  }
+
+  // first-load transfer at 390x664: everything the page requests up to load plus 1.5s, fonts excluded
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
+    await ctx.route(CDN, r => r.abort());
+    const page = await ctx.newPage();
+    const sizes = [];
+    page.on('response', async r => {
+      const u = new URL(r.url());
+      if (/fonts\.(googleapis|gstatic)\.com$/.test(u.host)) return;
+      try { const b = await r.body(); sizes.push({ u: u.pathname, n: b.length }); } catch (e) {}
+    });
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    await page.waitForTimeout(1500);
+    const sum = sizes.reduce((a, b) => a + b.n, 0);
+    console.log(`      first-load transfer 390x664 (no fonts, uncompressed): ${sum} bytes in ${sizes.length} requests`);
+    check('T12 [mobile 390x664] first-load transfer < 400 KB excluding fonts', sum < 400 * 1024 && sizes.length > 5, `${sum} bytes: ` + sizes.map(s => s.u + ':' + s.n).join(' '));
+    // no 404s for the icons
+    const st = await Promise.all(['/favicon.ico', '/assets/favicon.svg', '/assets/favicon-32.png', '/assets/og.jpg'].map(async u => (await ctx.request.get(BASE + u)).status()));
+    check('T12 /favicon.ico, favicon.svg, favicon-32.png and og.jpg all answer 200', st.every(s => s === 200), st.join());
+    await ctx.close();
+  }
 }
 
 // ---- concept redirect ----
